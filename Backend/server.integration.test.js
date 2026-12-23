@@ -57,6 +57,7 @@ test("recorrido de registro, permisos de visualización y envío", async () => {
             SMTP_USER: "",
             SMTP_PASS: "",
             PHOCLOUD_FROM_EMAIL: "",
+            STRACLASE_ENABLE_LEGACY_TRANSFERS: "true",
             PHOCLOUD_FREE_MONTHLY_ZIP_JOBS: "10",
             PHOCLOUD_FREE_MONTHLY_ZIP_GIB: "20"
         },
@@ -276,12 +277,12 @@ test("recorrido de registro, permisos de visualización y envío", async () => {
         assert.equal(guestCapabilities.data.requiresAccount, false);
         assert.equal(guestCapabilities.data.uploadMode, "local");
         assert.equal(guestCapabilities.data.maxTotalSize, 3 * 1024 * 1024 * 1024);
-        const guestPage = await fetch(`${baseUrl}/enviar`);
-        assert.equal(guestPage.status, 200);
-        assert.match(await guestPage.text(), /id="guestFiles"/);
+        const guestPage = await fetch(`${baseUrl}/enviar`, { redirect: "manual" });
+        assert.equal(guestPage.status, 301);
+        assert.equal(guestPage.headers.get("location"), "/");
         const rootPage = await fetch(`${baseUrl}/`);
         assert.equal(rootPage.status, 200);
-        assert.match(await rootPage.text(), /SIN REGISTRO · 24 HORAS/);
+        assert.match(await rootPage.text(), /Galerías profesionales para fotógrafos/);
 
         const senderVerification = await jsonRequest(
             `${baseUrl}/transfer-sender-verification/request`,

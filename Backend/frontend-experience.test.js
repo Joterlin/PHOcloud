@@ -53,79 +53,39 @@ test("la personalización muestra una galería viva y no expone el valor mágico
     assert.match(css, /data-gallery-style=grid[^}]+[\s\S]*?\.edit-live-photo img\{width:100%;height:100%;object-fit:cover/);
 });
 
-test("el aviso de transferencia se oculta solo y la marca pública no usa una placa", () => {
-    const script = read("Frontend/script.js");
+test("la marca pública de las galerías no usa una placa", () => {
     const galleryCss = read("public/gallery.css");
-    assert.match(script, /transferResultHideTimer = setTimeout/);
-    assert.match(script, /byId\("transferResult"\)\.hidden = true/);
     assert.doesNotMatch(galleryCss, /\.brand:has\(img:not\(\[hidden\]\)\) #brandText/);
     const brandPlate = galleryCss.match(/\.brand-plate \{([^}]+)\}/)?.[1] || "";
     assert.ok(brandPlate);
     assert.doesNotMatch(brandPlate, /border:|background:|box-shadow:/);
 });
 
-test("separación de experiencias y conversión sin segunda subida", () => {
+test("Straclase se presenta y funciona únicamente como plataforma de galerías", () => {
     const dashboard = read("Frontend/index.html");
     const dashboardScript = read("Frontend/script.js");
-    const send = read("public/send.html");
-    const sendScript = read("public/send.js");
-    const transfer = read("public/transfer.html");
+    const home = read("public/home.html");
     const gallery = read("public/gallery.html");
+    const server = read("Backend/server.js");
     assert.doesNotMatch(dashboard, /id="showHome"|TU ESPACIO DE TRABAJO|ACTIVIDAD RECIENTE/);
     assert.match(dashboard, /style\.css\?v=[^"\s]+/);
     assert.match(dashboard, /script\.js\?v=[^"\s]+/);
-    assert.match(dashboard, /id="showTransfers"/);
-    assert.match(dashboard, /id="showGalleries"/);
+    assert.match(dashboard, /class="product-switch"[^>]+hidden/);
+    assert.match(dashboard, /id="galleryCreator" class="creator-card"/);
+    assert.match(dashboard, /id="transferCreator"[^>]+hidden/);
+    assert.match(dashboard, /id="transfersPanel" hidden/);
     assert.doesNotMatch(dashboard, /id="workspaceBrandButton"|id="workspaceAccountButton"/);
-    assert.match(dashboard, /id="convertDialog"/);
-    assert.match(dashboard, /id="transferGalleryPreview"/);
-    assert.match(dashboardScript, /selectedFileIds/);
-    assert.match(dashboardScript, /\/conversions/);
-    assert.match(dashboardScript, /transfer\.galleryEligible \|\| hasActiveOrReadyConversion/);
-    assert.match(dashboardScript, /function closeConvertDialog\(\) \{\s*byId\("convertDialog"\)\.close\(\);/);
-    const conversionSubmit = dashboardScript.slice(
-        dashboardScript.indexOf('byId("convertForm").addEventListener'),
-        dashboardScript.indexOf('byId("toggleConvertFiles").addEventListener')
-    );
-    assert.match(conversionSubmit, /Content-Type": "application\/json"/);
-    assert.doesNotMatch(conversionSubmit, /FormData|append\("files"/);
-    assert.match(send, /id="guestFiles"/);
-    assert.match(send, /id="guestFolder"[^>]+webkitdirectory/);
-    assert.match(send, /SIN REGISTRO · 24 HORAS/);
-    assert.match(send, /Comparte lo grande\.<br><em>Entrega con clase\.<\/em>/);
-    assert.match(sendScript, /\/transfers\/multipart/);
-    assert.match(sendScript, /retryPart/);
-    assert.match(sendScript, /PENDING_MULTIPART_KEY/);
-    assert.match(sendScript, /uploadedPartNumbers/);
-    assert.match(sendScript, /transfer_upload_resumed/);
-    assert.match(sendScript, /requestSenderVerification\(\{ continueTransfer: true \}\)/);
-    assert.match(sendScript, /queueMicrotask\(\(\) => submitTransfer\(\)\)/);
-    assert.doesNotMatch(send, /name="shareMethod"/);
-    assert.match(send, /id="recipientEmail"/);
-    assert.match(send, /id="senderEmail"/);
-    assert.match(send, /id="recipientEmail"[^>]+required/);
-    assert.match(send, /id="senderEmail"[^>]+required/);
-    assert.match(send, /Se crea automáticamente/);
-    assert.match(send, /id="senderCode"/);
-    assert.match(sendScript, /requestSenderVerification/);
-    assert.match(sendScript, /confirmSenderCode/);
-    assert.match(sendScript, /async function emailTransfer/);
-    assert.match(sendScript, /title: byId\("sendTitleInput"\)\.value\.trim\(\) \|\| defaultTitle\(\)/);
-    assert.match(sendScript, /id="resultLink"|resultLink/);
-    assert.match(send, /Copiar enlace/);
-    assert.match(send, /id="newTransfer"/);
-    assert.match(send, /id="recipientEmailError"/);
-    assert.match(send, /id="senderEmailError"/);
-    assert.match(send, /id="convertGuestTransfer"/);
-    assert.match(send, /id="conversionOffer"[^>]+hidden/);
-    assert.match(send, /id="conversionPreview"/);
-    assert.match(sendScript, /isPhotoOnlyGallerySelection/);
-    assert.match(sendScript, /byId\("conversionOffer"\)\.hidden = !canConvert/);
-    assert.match(sendScript, /login\?mode=register/);
-    assert.match(sendScript, /claimTransfer/);
-    assert.match(dashboardScript, /\/claim/);
-    assert.match(transfer, /href="\/enviar"/);
-    assert.match(gallery, /href="\/enviar"/);
+    assert.match(dashboardScript, /const selected = "galleries"/);
+    assert.match(dashboardScript, /transferCreator\.hidden = true/);
+    assert.match(home, /Galerías profesionales para fotógrafos/);
+    assert.match(home, /Crear mi primera galería/);
+    assert.match(home, /3 galerías gratis/);
+    assert.doesNotMatch(home, /transferencia|Enviar archivos|24 horas/i);
+    assert.doesNotMatch(read("Frontend/login.html"), /Enviar sin cuenta|\/enviar/);
+    assert.match(server, /STRACLASE_ENABLE_LEGACY_TRANSFERS === "true"/);
+    assert.match(server, /code: "TRANSFERS_RETIRED"/);
+    assert.match(server, /app\.get\(\["\/enviar", "\/send"\][^\n]+redirect\(301, "\/"\)/);
+    assert.match(gallery, /Galería creada con <a href="\/">Straclase<\/a>/);
     assert.match(gallery, /data-gallery-view="compact"/);
     assert.match(gallery, /data-gallery-view="standard"/);
     assert.match(gallery, /data-gallery-view="large"/);
@@ -160,7 +120,7 @@ test("la identidad Straclase usa la figura desplazada sin invadir marcas de clie
     const pages = [
         "Frontend/index.html",
         "Frontend/login.html",
-        "public/send.html",
+        "public/home.html",
         "public/gallery.html",
         "public/transfer.html",
         "public/privacy.html",
@@ -226,14 +186,14 @@ test("la analítica es consentida, privada y muestra únicamente datos reales", 
     const dashboardScript = read("Frontend/script.js");
     const login = read("Frontend/login.html");
     const loginScript = read("Frontend/login.js");
-    const send = read("public/send.html");
+    const home = read("public/home.html");
     const analytics = read("public/analytics.js");
     const privacy = read("public/privacy.html");
     assert.match(dashboard, /id="analyticsButton"[^>]+hidden/);
     assert.match(dashboard, /id="analyticsDialog"/);
     assert.match(dashboard, /analytics\.js\?v=/);
     assert.match(login, /analytics\.js\?v=/);
-    assert.match(send, /analytics\.js\?v=/);
+    assert.match(home, /analytics\.js\?v=/);
     assert.match(dashboardScript, /fetch\("\/analytics\/summary"\)/);
     assert.match(dashboardScript, /accountData\.analyticsAdmin !== true/);
     assert.match(dashboardScript, /straclaseAnalytics\?\.reset\(\)/);
@@ -255,7 +215,7 @@ test("la analítica es consentida, privada y muestra únicamente datos reales", 
 
 test("el SEO indexa la portada sin exponer entregas ni paneles privados", () => {
     const server = read("Backend/server.js");
-    const send = read("public/send.html");
+    const home = read("public/home.html");
     const privatePages = [
         "Frontend/index.html",
         "Frontend/login.html",
@@ -272,14 +232,13 @@ test("el SEO indexa la portada sin exponer entregas ni paneles privados", () => 
     assert.doesNotMatch(robotsRoute, /"Disallow: \/"/);
     assert.match(robotsRoute, /Disallow: \/app/);
     assert.match(robotsRoute, /Disallow: \/gallery\//);
-    assert.match(send, /rel="canonical" href="https:\/\/straclase\.com\/"/);
-    assert.match(send, /property="og:title"/);
-    assert.match(send, /property="og:image" content="https:\/\/straclase\.com\/assets\/straclase-social\.png"/);
-    assert.match(send, /"@type": "Organization"/);
-    assert.match(send, /"logo": \{/);
-    assert.match(send, /straclase-icon-512\.png/);
-    assert.match(send, /"@type": "WebSite"/);
-    assert.match(send, /name="robots" content="index,follow,max-image-preview:large"/);
+    assert.match(home, /rel="canonical" href="https:\/\/straclase\.com\/"/);
+    assert.match(home, /property="og:title"/);
+    assert.match(home, /property="og:image" content="https:\/\/straclase\.com\/assets\/straclase-social\.png"/);
+    assert.match(home, /"@type": "Organization"/);
+    assert.match(home, /"logo": "https:\/\/straclase\.com\/assets\/straclase-icon-512\.png"/);
+    assert.match(home, /"@type": "WebSite"/);
+    assert.match(home, /name="robots" content="index,follow,max-image-preview:large"/);
     for (const page of privatePages) {
         assert.match(read(page), /name="robots" content="noindex,nofollow/);
     }

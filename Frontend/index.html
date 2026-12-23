@@ -31,12 +31,12 @@
             <button id="logoutButton" type="button">Cerrar sesión</button>
         </nav>
 
-        <nav class="product-switch" aria-label="Espacio de trabajo">
-            <button id="showTransfers" class="is-active" type="button">Transferencias</button>
-            <button id="showGalleries" type="button">Galerías</button>
+        <nav class="product-switch" aria-label="Espacio de trabajo" hidden>
+            <button id="showTransfers" type="button">Transferencias</button>
+            <button id="showGalleries" class="is-active" type="button">Galerías</button>
         </nav>
 
-        <section id="galleryCreator" class="creator-card" hidden aria-labelledby="newDeliveryTitle">
+        <section id="galleryCreator" class="creator-card" aria-labelledby="newDeliveryTitle">
             <div class="section-heading">
                 <div>
                     <p class="step-label">NUEVA GALERÍA</p>
@@ -226,7 +226,7 @@
             </div>
         </section>
 
-        <section id="transferCreator" class="creator-card transfer-creator" aria-labelledby="newTransferTitle">
+        <section id="transferCreator" class="creator-card transfer-creator" hidden aria-labelledby="newTransferTitle">
             <div class="section-heading transfer-title-row">
                 <div><p class="step-label">TRANSFERENCIA</p><h2 id="newTransferTitle">Nueva transferencia</h2></div>
                 <span>Envía archivos de trabajo sin crear una galería.</span>
@@ -295,7 +295,7 @@
             </div>
         </section>
 
-        <section id="deliveriesPanel" hidden>
+        <section id="deliveriesPanel">
             <div class="deliveries-heading">
                 <div>
                     <p class="step-label">GALERÍAS</p>
@@ -307,7 +307,7 @@
             <div id="deliveriesList" aria-live="polite"></div>
         </section>
 
-        <section id="transfersPanel">
+        <section id="transfersPanel" hidden>
             <div class="deliveries-heading">
                 <div><p class="step-label">TRANSFERENCIAS</p><h2>Mis transferencias</h2></div>
             </div>
@@ -377,10 +377,10 @@
                 <div class="usage-track"><div id="galleryUsageBar"></div></div>
                 <div class="usage-heading storage-heading"><strong>Almacenamiento</strong><span id="storageUsageText">0 MB</span></div>
                 <div class="usage-track"><div id="storageUsageBar"></div></div>
-                <div class="usage-heading storage-heading"><strong>Transferencias guardadas (24 h)</strong><span id="transferUsageText">0 GB</span></div>
-                <div class="usage-track"><div id="transferUsageBar"></div></div>
-                <div class="usage-heading storage-heading"><strong>Subidas de transferencias este mes</strong><span id="monthlyTransferUsageText">0 GB</span></div>
-                <div class="usage-track"><div id="monthlyTransferUsageBar"></div></div>
+                <div class="usage-heading storage-heading" hidden><strong>Transferencias guardadas (24 h)</strong><span id="transferUsageText">0 GB</span></div>
+                <div class="usage-track" hidden><div id="transferUsageBar"></div></div>
+                <div class="usage-heading storage-heading" hidden><strong>Subidas de transferencias este mes</strong><span id="monthlyTransferUsageText">0 GB</span></div>
+                <div class="usage-track" hidden><div id="monthlyTransferUsageBar"></div></div>
                 <div class="account-system-status"><span>Copias de seguridad</span><strong id="backupStatusText">Comprobando…</strong></div>
             </section>
             <section class="pricing-preview" aria-labelledby="pricingPreviewTitle">
@@ -400,8 +400,8 @@
                         <ul>
                             <li>Hasta 25 galerías</li>
                             <li>50 GiB para fotografías y vídeos</li>
-                            <li>Transferencias de hasta 25 GiB · 250 GiB al mes</li>
-                            <li>ZIP de hasta 5 GiB; archivos grandes por descarga individual</li>
+                            <li>Galerías disponibles sin límite de 7 días</li>
+                            <li>Descarga individual y ZIP para tus clientes</li>
                             <li>Marca, logotipo, enlaces y descargas completas</li>
                             <li>Galerías sin la firma de Straclase</li>
                         </ul>
@@ -414,8 +414,8 @@
                         <ul>
                             <li>Hasta 100 galerías</li>
                             <li>150 GiB para fotografías y vídeos</li>
-                            <li>Transferencias de hasta 50 GiB · 1 TiB al mes</li>
-                            <li>ZIP de hasta 10 GiB; archivos grandes por descarga individual</li>
+                            <li>Galerías disponibles sin límite de 7 días</li>
+                            <li>Descarga individual y ZIP de mayor capacidad</li>
                             <li>Dominio propio y varias identidades de marca</li>
                             <li>Estadísticas avanzadas y soporte prioritario</li>
                         </ul>

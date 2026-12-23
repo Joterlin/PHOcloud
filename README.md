@@ -1,7 +1,7 @@
 # Straclase
 
-Plataforma para crear galerías fotográficas privadas y transferir archivos de
-trabajo con enlaces seguros, identidad propia y control desde una sola cuenta.
+Plataforma para crear y entregar galerías fotográficas privadas con identidad
+propia, acceso seguro y control desde una sola cuenta.
 
 ## Iniciar el proyecto
 
@@ -46,22 +46,7 @@ npm run validate
 - Enviar por correo la galería publicada al cliente.
 - Registrar cuándo se envió por última vez una entrega.
 - Mostrar términos y privacidad configurables y exigir su aceptación al registrarse.
-- Crear transferencias independientes de las galerías con cualquier archivo permitido.
-- Portada pública en `/` y `/enviar` para subir, obtener un enlace o enviarlo por
-  correo sin registro. Usa una identidad temporal no visible, caduca en 24 horas y mantiene
-  cuotas, concurrencia, rate limiting e interruptores independientes.
-- El envío por enlace no solicita correo. El envío directo por correo confirma al
-  remitente con un código de seis dígitos que caduca en 10 minutos y recuerda la
-  dirección verificada durante 30 días en esa sesión invitada. El mensaje sale
-  desde el dominio de Straclase y usa el remitente confirmado como dirección de respuesta.
-- Espacio registrado en `/app`, con una navegación sencilla entre
-  Transferencias y Galerías; marca y plan se gestionan desde los controles de cuenta.
-- Convertir una transferencia propia en galería sin volver a subir los
-  originales: filtra formatos incompatibles, permite elegir portada, conserva
-  la transferencia de 24 horas y crea una galería independiente.
-- Transferir hasta 3 GiB como invitado, 5 GiB en Gratis, 25 GiB en Creador y 50 GiB en Pro, siempre con caducidad a las 24 horas.
-- Descargar un archivo concreto o el paquete completo en ZIP.
-- Enviar el enlace por correo y registrar el número de descargas.
+- Espacio registrado en `/app` dedicado a crear, personalizar y gestionar galerías.
 - Analítica con consentimiento: visitantes, páginas vistas, embudo de registro,
   accesos, usuarios activos y fuentes. Los totales de cuentas proceden de SQLite.
 
@@ -73,9 +58,6 @@ npm run validate
   En modo local también contiene los originales; con R2, los originales se
   guardan en el bucket permanente y las galerías existentes se migran sin
   cambiar sus enlaces.
-- `transfers/<id>/`: archivos originales de cada transferencia temporal.
-- La tabla `transfer_conversion_jobs` conserva el estado, progreso e
-  idempotencia de cada conversión para recuperarla después de un reinicio.
 
 Las contraseñas se guardan como hashes `scrypt`, nunca como texto legible.
 Las fotografías protegidas se sirven mediante rutas que comprueban el acceso;
@@ -117,9 +99,7 @@ de sesión, y continúa funcionando si PostHog no responde.
 
 ## Almacenamiento de galerías
 
-Las transferencias temporales y las galerías usan buckets separados. El bucket
-de transferencias elimina los objetos tras 24 horas. El bucket de galerías no
-debe tener una regla de caducidad. Para activarlo configura
+El bucket de galerías no debe tener una regla de caducidad. Para activarlo configura
 `PHOCLOUD_GALLERY_STORAGE=r2`, `PHOCLOUD_GALLERY_R2_ACCESS_KEY_ID`,
 `PHOCLOUD_GALLERY_R2_SECRET_ACCESS_KEY` y
 `PHOCLOUD_GALLERY_R2_BUCKET`. Las miniaturas y los logotipos permanecen en el
@@ -128,34 +108,18 @@ volumen de la aplicación para responder rápidamente.
 ## Planes
 
 - `free`: 3 galerías activas y 5 GB.
-- `professional`: 25 galerías activas, 50 GiB para galerías y 250 GiB de transferencias al mes.
-- `studio`: 100 galerías activas, 150 GiB para galerías y 1 TiB de transferencias al mes.
+- `professional`: 25 galerías activas y 50 GiB para fotografías y vídeos.
+- `studio`: 100 galerías activas y 150 GiB para fotografías y vídeos.
 
 El servidor comprueba los límites; no dependen de ocultar botones en el
 navegador. El cobro real se conectará al proveedor de pagos al publicar el
 producto.
 
-## Conversión de transferencias a galerías
+## Compatibilidad con enlaces antiguos
 
-La conversión solo está disponible para el propietario autenticado y para
-transferencias completas que aún no hayan caducado. Acepta únicamente los
-formatos de foto y vídeo admitidos por galerías, con los mismos límites por
-archivo, un máximo de 500 archivos y 10 GiB por galería. Los demás archivos se
-muestran como excluidos antes de confirmar.
-
-Con R2, el servidor intenta `CopyObject` entre el bucket temporal y el
-permanente, por lo que los originales no atraviesan Railway. Si el token del
-bucket de galerías no puede leer el bucket de transferencias, usa streaming
-secuencial como alternativa. Solo se descargan unos bytes para validar el tipo
-y, en imágenes, una copia temporal para crear la miniatura. La transferencia
-original no se modifica ni se borra.
-
-Las reservas de número de galerías, almacenamiento y concurrencia se realizan
-en SQLite con `BEGIN IMMEDIATE`. `PHOCLOUD_CONVERSION_ENABLED=false` pausa
-trabajos nuevos sin borrar galerías ni transferencias. Los límites recomendados
-son una conversión por cuenta y dos globales. Para que la copia interna R2
-funcione, el token de galerías debe tener lectura sobre el bucket de
-transferencias y escritura sobre el bucket de galerías.
+La creación de transferencias está retirada. El backend conserva temporalmente
+las rutas de lectura para que los enlaces ya enviados sigan funcionando hasta
+su caducidad normal. No se eliminan archivos ni registros durante esta transición.
 
 ## Publicación
 

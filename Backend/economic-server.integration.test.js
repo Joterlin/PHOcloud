@@ -34,6 +34,7 @@ async function startServer(overrides = {}) {
             PHOCLOUD_TRANSFER_STORAGE: "local",
             SMTP_HOST: "", SMTP_USER: "", SMTP_PASS: "",
             PHOCLOUD_FROM_EMAIL: "",
+            STRACLASE_ENABLE_LEGACY_TRANSFERS: "true",
             ...overrides
         },
         stdio: "ignore"
@@ -64,6 +65,36 @@ async function stop(server) {
     await new Promise((resolve) => server.child.once("exit", resolve));
     fs.rmSync(server.root, { recursive: true, force: true });
 }
+
+test("el producto de galerías rechaza nuevas transferencias sin borrar rutas heredadas", async () => {
+    const server = await startServer({
+        STRACLASE_ENABLE_LEGACY_TRANSFERS: "false"
+    });
+    try {
+        const cookie = await setup(server.baseUrl);
+        const capabilities = await fetch(`${server.baseUrl}/transfers/capabilities`, {
+            headers: { Cookie: cookie }
+        });
+        assert.equal(capabilities.status, 200);
+        assert.equal((await capabilities.json()).acceptingNewTransfers, false);
+
+        const upload = await fetch(`${server.baseUrl}/transfers`, {
+            method: "POST",
+            headers: { Cookie: cookie },
+            body: transferForm("retirada")
+        });
+        assert.equal(upload.status, 410);
+        assert.equal((await upload.json()).code, "TRANSFERS_RETIRED");
+
+        const legacyEntry = await fetch(`${server.baseUrl}/enviar`, {
+            redirect: "manual"
+        });
+        assert.equal(legacyEntry.status, 301);
+        assert.equal(legacyEntry.headers.get("location"), "/");
+    } finally {
+        await stop(server);
+    }
+});
 
 test("cuota concurrente, ZIP suspendido y métricas privadas funcionan juntos", async () => {
     const server = await startServer({

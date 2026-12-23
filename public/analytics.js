@@ -20,9 +20,9 @@
     }
 
     function safePath() {
-        const allowed = new Set(["/", "/enviar", "/send", "/login", "/app", "/app/"]);
+        const allowed = new Set(["/", "/login", "/app", "/app/"]);
         const path = allowed.has(location.pathname) ? location.pathname : "/other";
-        return path === "/send" ? "/enviar" : path === "/app/" ? "/app" : path;
+        return path === "/app/" ? "/app" : path;
     }
 
     function safeSource() {

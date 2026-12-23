@@ -80,6 +80,11 @@ const objectStorage = createObjectStorage();
 const galleryStorage = createGalleryStorage();
 const billing = createBilling();
 const economicConfig = createEconomicConfig();
+// Straclase is now focused exclusively on professional client galleries.
+// Legacy transfers remain readable until their normal expiry, but no new
+// transfer can be created through public or authenticated APIs.
+const TRANSFERS_PRODUCT_ENABLED =
+    process.env.STRACLASE_ENABLE_LEGACY_TRANSFERS === "true";
 const billingEnvironment = billing.publicConfiguration().mode;
 const secureCookies = isProduction;
 const googleAuth = createGoogleAuth();
@@ -1160,7 +1165,8 @@ function accountUsage(userId, plan = "free", planStatus = "active") {
         monthlyZipJobLimit: economicLimits.monthlyZipJobs,
         monthlyZipBytes: Number(economicUsage.counters.zip_generated_bytes || 0),
         monthlyZipLimitBytes: economicLimits.monthlyZipBytes,
-        transfersAcceptingNew: economicConfig.acceptNewTransfers,
+        transfersAcceptingNew: TRANSFERS_PRODUCT_ENABLED
+            && economicConfig.acceptNewTransfers,
         zipEnabled: economicConfig.zipEnabled,
         storageBytes: deliveries.reduce(
             (total, delivery) => total + deliveryStorageBytes(delivery), 0
@@ -1606,6 +1612,12 @@ function guestUploadOwner(req) {
 }
 
 function allowTransferCreator(req, res, next) {
+    if (!TRANSFERS_PRODUCT_ENABLED) {
+        return res.status(410).json({
+            error: "Las transferencias ya no forman parte de Straclase. Crea una galería para entregar tus fotografías.",
+            code: "TRANSFERS_RETIRED"
+        });
+    }
     const session = getSessionFromRequest(req);
     if (session) {
         req.auth = session;
@@ -2400,7 +2412,8 @@ app.get("/operations/economics", (req, res) => {
             conversionWorkers: activeConversionBuilds.size
         },
         controls: {
-            acceptingNewTransfers: economicConfig.acceptNewTransfers,
+            acceptingNewTransfers: TRANSFERS_PRODUCT_ENABLED
+                && economicConfig.acceptNewTransfers,
             zipEnabled: economicConfig.zipEnabled,
             globalMonthlyUploadBytes: economicConfig.globalMonthlyUploadBytes,
             globalTransferStorageBytes: economicConfig.globalTransferStorageBytes,
@@ -2502,30 +2515,31 @@ app.get("/login", (req, res) => {
     res.sendFile(path.join(frontendDirectory, "login.html"));
 });
 
-app.get(["/", "/enviar", "/send"], (req, res) => {
+app.get("/", (req, res) => {
     res.set("Cache-Control", "no-store");
-    res.sendFile(path.join(publicDirectory, "send.html"));
+    res.sendFile(path.join(publicDirectory, "home.html"));
 });
+
+app.get(["/enviar", "/send"], (req, res) => res.redirect(301, "/"));
 
 app.get("/guest-transfer-capabilities", (req, res) => {
     const limits = economicPlanLimits("free");
     res.set("Cache-Control", "no-store");
     res.json({
-        enabled: economicConfig.acceptNewTransfers
+        enabled: TRANSFERS_PRODUCT_ENABLED
+            && economicConfig.acceptNewTransfers
             && economicConfig.guestTransfersEnabled,
         requiresAccount: false,
         uploadMode: objectStorage.enabled ? "multipart" : "local",
-        acceptingNewTransfers: economicConfig.acceptNewTransfers,
+        acceptingNewTransfers: TRANSFERS_PRODUCT_ENABLED
+            && economicConfig.acceptNewTransfers,
         retentionHours: 24,
         maxFiles: MAX_TRANSFER_FILES,
         maxFileSize: Math.min(MAX_TRANSFER_FILE_SIZE_BYTES, limits.transferMaxBytes,
             economicConfig.guestTransferMaxBytes),
         maxTotalSize: Math.min(limits.transferMaxBytes,
             economicConfig.guestTransferMaxBytes),
-        message: economicConfig.acceptNewTransfers
-            && economicConfig.guestTransfersEnabled
-            ? "Puedes enviar sin crear una cuenta. El enlace caducará en 24 horas."
-            : "Las nuevas transferencias están pausadas temporalmente."
+        message: "Straclase está dedicado exclusivamente a galerías fotográficas."
     });
 });
 
@@ -3429,7 +3443,8 @@ app.get("/transfers/capabilities", requireAuth, (req, res) => {
     const limits = economicPlanLimits(plan);
     res.set("Cache-Control", "no-store");
     res.json({
-        acceptingNewTransfers: economicConfig.acceptNewTransfers,
+        acceptingNewTransfers: TRANSFERS_PRODUCT_ENABLED
+            && economicConfig.acceptNewTransfers,
         zipEnabled: economicConfig.zipEnabled,
         uploadMode: objectStorage.enabled ? "multipart" : "local",
         partSize: objectStorage.partSize,

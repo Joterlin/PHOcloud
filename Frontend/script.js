@@ -2467,25 +2467,24 @@ function showProduct(product) {
 }
 
 function showWorkspaceView(view, updateUrl = true) {
-    const selected = ["transfers", "galleries"].includes(view) ? view : "transfers";
-    byId("galleryCreator").hidden = selected !== "galleries";
-    byId("deliveriesPanel").hidden = selected !== "galleries";
-    transferCreator.hidden = selected !== "transfers";
-    transfersPanel.hidden = selected !== "transfers";
+    const selected = "galleries";
+    byId("galleryCreator").hidden = false;
+    byId("deliveriesPanel").hidden = false;
+    transferCreator.hidden = true;
+    transfersPanel.hidden = true;
     for (const [id, name] of [
         ["showTransfers", "transfers"], ["showGalleries", "galleries"]
     ]) byId(id).classList.toggle("is-active", selected === name);
     if (updateUrl) {
         const url = new URL(window.location.href);
-        if (selected === "transfers") url.searchParams.delete("view");
-        else url.searchParams.set("view", selected);
+        url.searchParams.delete("view");
         window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
     }
 }
 
 byId("showGalleries").addEventListener("click", () => showWorkspaceView("galleries"));
-byId("showTransfers").addEventListener("click", () => showWorkspaceView("transfers"));
-showWorkspaceView(new URLSearchParams(window.location.search).get("view") || "transfers", false);
+byId("showTransfers").addEventListener("click", () => showWorkspaceView("galleries"));
+showWorkspaceView("galleries", false);
 
 async function loadGalleryCapabilities() {
     const data = await readResponse(await fetch("/galleries/capabilities"));
@@ -3240,8 +3239,7 @@ async function handleRequestedTransferConversion() {
 }
 
 Promise.all([
-    loadBrandProfile(), loadDeliveries(), loadTransfers(), loadAccount(),
-    loadTransferCapabilities(), loadGalleryCapabilities()
+    loadBrandProfile(), loadDeliveries(), loadAccount(), loadGalleryCapabilities()
 ]).then(async () => {
     const url = new URL(window.location.href);
     const analyticsAuth = url.searchParams.get("analyticsAuth");
@@ -3255,11 +3253,6 @@ Promise.all([
         window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
     }
     const billingResult = url.searchParams.get("billing");
-    await restorePendingGuestSelection().catch(() => {});
-    await handleRequestedTransferConversion().catch((error) => {
-        showWorkspaceView("transfers");
-        showTransferError(error.message);
-    });
     if (!["success", "cancel"].includes(billingResult)) return;
     accountDialog.showModal();
     byId("billingMessage").textContent = billingResult === "success"
