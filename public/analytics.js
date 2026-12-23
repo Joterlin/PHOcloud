@@ -8,7 +8,8 @@
         "transfer_files_selected", "transfer_verification_started",
         "transfer_email_verified", "transfer_upload_started",
         "transfer_upload_resumed", "transfer_completed", "transfer_failed",
-        "transfer_gallery_clicked", "web_vital"
+        "transfer_gallery_clicked", "guest_gallery_started",
+        "guest_gallery_completed", "guest_gallery_claimed", "web_vital"
     ]);
     let posthogReady = false;
     let pendingIdentity = "";

@@ -658,6 +658,12 @@ function createDeliveryStore({ databasePath, uploadsDirectory }) {
             password_salt AS passwordSalt
         FROM deliveries WHERE id = ? AND owner_id = ?
     `);
+    const selectExpiredGuestDeliveries = database.prepare(`
+        SELECT d.id, d.owner_id AS ownerId
+        FROM deliveries d
+        INNER JOIN users u ON u.id = d.owner_id
+        WHERE u.is_guest = 1 AND d.expires_at IS NOT NULL AND d.expires_at <= ?
+    `);
     const updateDeliveryStatement = database.prepare(`
         UPDATE deliveries
         SET client_name = ?, message = ?, expires_at = ?,
@@ -678,6 +684,9 @@ function createDeliveryStore({ databasePath, uploadsDirectory }) {
     `);
     const removeDelivery = database.prepare(
         "DELETE FROM deliveries WHERE id = ? AND owner_id = ?"
+    );
+    const updateDeliveryOwner = database.prepare(
+        "UPDATE deliveries SET owner_id = ?, updated_at = ? WHERE id = ? AND owner_id = ?"
     );
     const removeAllDeliveries = database.prepare(
         "DELETE FROM deliveries WHERE owner_id = ?"
@@ -1184,6 +1193,7 @@ function createDeliveryStore({ databasePath, uploadsDirectory }) {
         DELETE FROM users
         WHERE is_guest = 1
           AND NOT EXISTS (SELECT 1 FROM transfers WHERE owner_id = users.id)
+          AND NOT EXISTS (SELECT 1 FROM deliveries WHERE owner_id = users.id)
     `);
     const upsertUsageCounter = database.prepare(`
         INSERT INTO usage_counters (
@@ -1595,6 +1605,9 @@ function createDeliveryStore({ databasePath, uploadsDirectory }) {
         getOwnedDeliveryAccess: (id, ownerId) => normalize(
             selectOwnedDeliveryAccess.get(id, ownerId)
         ),
+        listExpiredGuestDeliveries: (nowIso) => (
+            selectExpiredGuestDeliveries.all(nowIso)
+        ),
         createDelivery(delivery) {
             insertDelivery.run(
                 delivery.id, delivery.clientName, delivery.createdAt,
@@ -1629,6 +1642,37 @@ function createDeliveryStore({ databasePath, uploadsDirectory }) {
                 delivery.updatedAt || delivery.createdAt,
                 serializeGalleryDesign(delivery)
             );
+        },
+        claimGuestDelivery({ id, guestOwnerId, newOwnerId, galleryLimit, updatedAt }) {
+            database.exec("BEGIN IMMEDIATE");
+            try {
+                const delivery = selectOwnedDelivery.get(id, guestOwnerId);
+                const guest = selectUserById.get(guestOwnerId);
+                const owner = selectUserById.get(newOwnerId);
+                if (!delivery || !guest || !guest.isGuest || !owner || owner.isGuest) {
+                    database.exec("ROLLBACK");
+                    return { ok: false, code: "GUEST_GALLERY_NOT_OWNED" };
+                }
+                if (delivery.expiresAt && Date.parse(delivery.expiresAt) <= Date.now()) {
+                    database.exec("ROLLBACK");
+                    return { ok: false, code: "GALLERY_EXPIRED" };
+                }
+                if (Number(countDeliveries.get(newOwnerId).count) >= galleryLimit) {
+                    database.exec("ROLLBACK");
+                    return { ok: false, code: "PLAN_GALLERY_LIMIT" };
+                }
+                if (!updateDeliveryOwner.run(
+                    newOwnerId, updatedAt, id, guestOwnerId
+                ).changes) {
+                    database.exec("ROLLBACK");
+                    return { ok: false, code: "GUEST_GALLERY_NOT_OWNED" };
+                }
+                database.exec("COMMIT");
+                return { ok: true };
+            } catch (error) {
+                database.exec("ROLLBACK");
+                throw error;
+            }
         },
         updateDelivery(delivery) {
             return updateDeliveryStatement.run(

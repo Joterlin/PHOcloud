@@ -3238,9 +3238,31 @@ async function handleRequestedTransferConversion() {
     await openConvertDialog(transferId);
 }
 
+async function handleRequestedGalleryClaim() {
+    const url = new URL(window.location.href);
+    const galleryId = url.searchParams.get("claimGallery") || "";
+    const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!validId.test(galleryId)) return;
+
+    const data = await readResponse(await fetch(
+        `/galleries/${encodeURIComponent(galleryId)}/claim`,
+        { method: "POST" }
+    ));
+    try {
+        localStorage.removeItem("straclase-pending-gallery-claim");
+    } catch {}
+    url.searchParams.delete("claimGallery");
+    window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    await Promise.all([loadDeliveries(), loadAccount()]);
+    showWorkspaceView("galleries", false);
+    await window.straclaseAnalytics?.capture("guest_gallery_claimed");
+    await openEditDelivery(data.galleryId || galleryId);
+}
+
 Promise.all([
     loadBrandProfile(), loadDeliveries(), loadAccount(), loadGalleryCapabilities()
 ]).then(async () => {
+    await handleRequestedGalleryClaim();
     const url = new URL(window.location.href);
     const analyticsAuth = url.searchParams.get("analyticsAuth");
     if (["signup", "login"].includes(analyticsAuth)) {

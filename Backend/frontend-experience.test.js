@@ -79,7 +79,15 @@ test("Straclase se presenta y funciona únicamente como plataforma de galerías"
     assert.match(dashboardScript, /transferCreator\.hidden = true/);
     assert.match(home, /Galerías profesionales para fotógrafos/);
     assert.match(home, /Crear mi primera galería/);
-    assert.match(home, /3 galerías gratis/);
+    assert.match(home, /id="quickGalleryForm"/);
+    assert.match(home, /Sin registro · lista en minutos/);
+    assert.match(home, /Guardar en mi espacio/);
+    const homeScript = read("public/home.js");
+    assert.match(homeScript, /straclase-pending-gallery-claim/);
+    assert.match(homeScript, /guest_gallery_completed/);
+    assert.match(server, /app\.get\("\/guest-gallery-capabilities"/);
+    assert.match(server, /app\.post\("\/galleries\/:galleryId\/claim"/);
+    assert.match(server, /allowGalleryCreator/);
     assert.doesNotMatch(home, /transferencia|Enviar archivos|24 horas/i);
     assert.doesNotMatch(read("Frontend/login.html"), /Enviar sin cuenta|\/enviar/);
     assert.match(server, /STRACLASE_ENABLE_LEGACY_TRANSFERS === "true"/);

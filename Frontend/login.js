@@ -19,33 +19,45 @@ const params = new URLSearchParams(window.location.search);
 const requestedNext = params.get("next") || "";
 const oauthError = params.get("oauthError") || "";
 const PENDING_TRANSFER_CLAIM_KEY = "straclase-pending-transfer-claim";
-const validTransferId = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value || "");
-function pendingTransferClaim() {
+const PENDING_GALLERY_CLAIM_KEY = "straclase-pending-gallery-claim";
+const validResourceId = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value || "");
+function pendingClaim(key) {
     try {
-        const value = localStorage.getItem(PENDING_TRANSFER_CLAIM_KEY) || "";
-        return validTransferId(value) ? value : "";
+        const value = localStorage.getItem(key) || "";
+        return validResourceId(value) ? value : "";
     } catch {
         return "";
     }
 }
-const nextClaim = (() => {
-    if (!requestedNext.startsWith("/") || requestedNext.startsWith("//")) return "";
+const nextClaims = (() => {
+    const claims = { transfer: "", gallery: "" };
+    if (!requestedNext.startsWith("/") || requestedNext.startsWith("//")) return claims;
     try {
-        const value = new URL(requestedNext, window.location.origin)
-            .searchParams.get("claimTransfer") || "";
-        if (validTransferId(value)) {
-            localStorage.setItem(PENDING_TRANSFER_CLAIM_KEY, value);
-            return value;
+        const nextUrl = new URL(requestedNext, window.location.origin);
+        const transfer = nextUrl.searchParams.get("claimTransfer") || "";
+        const gallery = nextUrl.searchParams.get("claimGallery") || "";
+        if (validResourceId(transfer)) {
+            localStorage.setItem(PENDING_TRANSFER_CLAIM_KEY, transfer);
+            claims.transfer = transfer;
+        }
+        if (validResourceId(gallery)) {
+            localStorage.setItem(PENDING_GALLERY_CLAIM_KEY, gallery);
+            claims.gallery = gallery;
         }
     } catch {}
-    return "";
+    return claims;
 })();
-const savedClaim = nextClaim || pendingTransferClaim();
+const savedGalleryClaim = nextClaims.gallery
+    || pendingClaim(PENDING_GALLERY_CLAIM_KEY);
+const savedTransferClaim = nextClaims.transfer
+    || pendingClaim(PENDING_TRANSFER_CLAIM_KEY);
 const redirectTarget = requestedNext.startsWith("/")
     && !requestedNext.startsWith("//")
     ? requestedNext
-    : savedClaim
-        ? `/app?claimTransfer=${encodeURIComponent(savedClaim)}`
+    : savedGalleryClaim
+        ? `/app?claimGallery=${encodeURIComponent(savedGalleryClaim)}`
+        : savedTransferClaim
+            ? `/app?claimTransfer=${encodeURIComponent(savedTransferClaim)}`
         : "/app";
 
 let setupRequired = false;
@@ -183,7 +195,7 @@ async function verifyEmail() {
             await window.straclaseAnalytics?.capture("login_completed");
         }
         showSuccess(data.authenticated
-            ? "Correo confirmado. Abriendo tu espacio para convertir la transferencia…"
+            ? "Correo confirmado. Abriendo tu espacio…"
             : data.message);
         if (data.authenticated) {
             window.setTimeout(() => window.location.replace(redirectTarget), 600);

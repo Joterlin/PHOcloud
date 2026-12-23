@@ -26,7 +26,7 @@
     <link rel="icon" href="/assets/straclase-favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/assets/straclase-icon-192.png">
     <link rel="manifest" href="/site.webmanifest">
-    <link rel="stylesheet" href="/home.css?v=20261120-gallery1">
+    <link rel="stylesheet" href="/home.css?v=20261121-guest1">
     <link rel="stylesheet" href="/analytics.css?v=1">
     <script type="application/ld+json">
     {
@@ -70,23 +70,54 @@
                 <h1>Tus fotografías,<br><em>bien entregadas.</em></h1>
                 <p class="hero-lead">Galerías privadas y personalizadas para presentar cada trabajo con la calidad que merece.</p>
                 <div class="hero-actions">
-                    <a class="button button-dark" href="/login?mode=register">Crear mi primera galería</a>
-                    <span>3 galerías gratis</span>
+                    <a class="button button-dark" href="#crearGaleria">Crear mi primera galería</a>
+                    <span>Sin registro · lista en minutos</span>
                 </div>
             </div>
 
-            <div class="gallery-demo" aria-label="Ejemplo de una galería fotográfica personalizada">
-                <div class="demo-browser">
-                    <span></span><span></span><span></span>
+            <section id="crearGaleria" class="quick-gallery" aria-labelledby="quickGalleryTitle">
+                <div class="quick-gallery-heading">
+                    <div>
+                        <p class="eyebrow">CREACIÓN RÁPIDA</p>
+                        <h2 id="quickGalleryTitle">Crea tu galería.</h2>
+                    </div>
+                    <span class="quick-badge">Sin cuenta</span>
                 </div>
-                <div class="demo-cover">
-                    <div class="demo-brand">LUMEN STUDIO</div>
-                    <div class="demo-title"><small>ENTREGA FOTOGRÁFICA</small><strong>Laura &amp; Daniel</strong><span>Barcelona · 2026</span></div>
+                <form id="quickGalleryForm" novalidate>
+                    <label class="quick-field" for="quickGalleryName">
+                        <span>Nombre de la galería</span>
+                        <input id="quickGalleryName" name="clientName" maxlength="80"
+                            placeholder="Laura & Daniel" required>
+                    </label>
+                    <label id="quickDropzone" class="quick-dropzone" for="quickGalleryFiles">
+                        <input id="quickGalleryFiles" type="file" accept="image/*" multiple required>
+                        <strong>Seleccionar fotografías</strong>
+                        <span id="quickFilesSummary">o arrástralas aquí</span>
+                    </label>
+                    <div id="quickPreview" class="quick-preview" aria-live="polite"></div>
+                    <p id="quickGalleryError" class="quick-error" role="alert" hidden></p>
+                    <div id="quickProgress" class="quick-progress" hidden>
+                        <span id="quickProgressBar"></span>
+                    </div>
+                    <button id="quickGallerySubmit" class="button button-dark quick-submit" type="submit">
+                        Crear galería
+                    </button>
+                    <p class="quick-note">Hasta 100 fotos · 1 GB · enlace privado durante 24 h</p>
+                </form>
+                <div id="quickGalleryResult" class="quick-result" hidden>
+                    <p class="eyebrow">GALERÍA CREADA</p>
+                    <h3>Ya puedes compartirla.</h3>
+                    <div class="quick-result-link">
+                        <input id="quickGalleryLink" readonly aria-label="Enlace de la galería">
+                        <button id="quickCopyLink" type="button">Copiar</button>
+                    </div>
+                    <div class="quick-result-actions">
+                        <a id="quickOpenGallery" class="button button-dark" target="_blank" rel="noopener">Ver galería</a>
+                        <a id="quickSaveGallery" class="button button-outline" href="/login?mode=register">Guardar en mi espacio</a>
+                    </div>
+                    <small>Al guardarla podrás personalizarla y crear más galerías.</small>
                 </div>
-                <div class="demo-grid" aria-hidden="true">
-                    <span></span><span></span><span></span><span></span><span></span>
-                </div>
-            </div>
+            </section>
         </section>
 
         <section class="essentials" aria-labelledby="essentialsTitle">
@@ -104,7 +135,7 @@
         <section class="closing">
             <p class="eyebrow">TU TRABAJO, TU MARCA</p>
             <h2>Entrega mejor desde hoy.</h2>
-            <a class="button button-light" href="/login?mode=register">Empezar gratis</a>
+            <a class="button button-light" href="#crearGaleria">Empezar gratis</a>
         </section>
     </main>
 
@@ -112,6 +143,7 @@
         <span>© Straclase</span>
         <nav><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="/login">Entrar</a></nav>
     </footer>
-    <script src="/analytics.js?v=20261120-vitals1"></script>
+    <script src="/analytics.js?v=20261121-guest1"></script>
+    <script src="/home.js?v=20261121-guest1"></script>
 </body>
 </html>

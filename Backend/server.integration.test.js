@@ -523,6 +523,59 @@ test("recorrido de registro, permisos de visualización y envío", async () => {
             { method: "DELETE", cookie }
         )).response.status, 200);
 
+        const guestGalleryCapabilities = await jsonRequest(
+            `${baseUrl}/guest-gallery-capabilities`
+        );
+        assert.equal(guestGalleryCapabilities.response.status, 200);
+        assert.equal(guestGalleryCapabilities.data.requiresAccount, false);
+        assert.equal(guestGalleryCapabilities.data.maxFiles, 100);
+        assert.equal(guestGalleryCapabilities.data.maxTotalSize, 1024 * 1024 * 1024);
+
+        const guestGalleryForm = new FormData();
+        guestGalleryForm.append("clientName", "Galería rápida");
+        guestGalleryForm.append("photos", new File(
+            [png], "invitada.png", { type: "image/png" }
+        ));
+        const guestGalleryUpload = await fetch(`${baseUrl}/upload`, {
+            method: "POST",
+            body: guestGalleryForm
+        });
+        const guestGalleryData = await guestGalleryUpload.json();
+        assert.equal(guestGalleryUpload.status, 201);
+        assert.equal(guestGalleryData.guest, true);
+        assert.ok(Date.parse(guestGalleryData.expiresAt) > Date.now());
+        assert.ok(Date.parse(guestGalleryData.expiresAt)
+            <= Date.now() + 24 * 60 * 60 * 1000 + 5000);
+        assert.match(guestGalleryData.link, /\/s\/[0-9a-f-]+$/);
+        const guestGalleryCookie = guestGalleryUpload.headers.getSetCookie()
+            .map((value) => value.split(";", 1)[0]).join("; ");
+        assert.match(guestGalleryCookie, /phocloud_guest_sender=/);
+        const secondGuestGallery = new FormData();
+        secondGuestGallery.append("clientName", "Otra galería");
+        secondGuestGallery.append("photos", new File(
+            [png], "otra.png", { type: "image/png" }
+        ));
+        const rejectedGuestGallery = await fetch(`${baseUrl}/upload`, {
+            method: "POST",
+            headers: { Cookie: guestGalleryCookie },
+            body: secondGuestGallery
+        });
+        assert.equal(rejectedGuestGallery.status, 403);
+        assert.equal((await rejectedGuestGallery.json()).code, "GUEST_GALLERY_LIMIT");
+        const claimedGallery = await jsonRequest(
+            `${baseUrl}/galleries/${guestGalleryData.galleryId}/claim`,
+            { method: "POST", cookie: `${cookie}; ${guestGalleryCookie}` }
+        );
+        assert.equal(claimedGallery.response.status, 200);
+        assert.equal(claimedGallery.data.claimed, true);
+        assert.equal((await jsonRequest(
+            `${baseUrl}/deliveries/${guestGalleryData.galleryId}`, { cookie }
+        )).response.status, 200);
+        assert.equal((await jsonRequest(
+            `${baseUrl}/deliveries/${guestGalleryData.galleryId}`,
+            { method: "DELETE", cookie }
+        )).response.status, 200);
+
         const form = new FormData();
         form.append("clientName", "Cliente Beta");
         form.append("clientEmail", "cliente@example.com");

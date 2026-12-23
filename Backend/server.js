@@ -108,6 +108,10 @@ const MAX_PHOTOS_PER_DELIVERY = 500;
 const MAX_PHOTO_SIZE_BYTES = 50 * 1024 * 1024;
 const MAX_VIDEO_SIZE_BYTES = 500 * 1024 * 1024;
 const MAX_DELIVERY_SIZE_BYTES = 10 * 1024 * 1024 * 1024;
+const GUEST_GALLERY_MAX_FILES = 100;
+const GUEST_GALLERY_MAX_BYTES = 1024 * 1024 * 1024;
+const GUEST_GALLERY_LIFETIME_HOURS = 24;
+const GUEST_GALLERY_LIMIT = 1;
 const MAX_LOGO_SIZE_BYTES = 8 * 1024 * 1024;
 const MAX_TRANSFER_FILES = 500;
 const MAX_TRANSFER_FILE_SIZE_BYTES = TECHNICAL_MAX_TRANSFER_BYTES;
@@ -269,7 +273,30 @@ async function cleanupExpiredTransfers() {
     }
     deliveryStore.deleteOrphanGuestUsers();
 }
+async function cleanupExpiredGuestGalleries() {
+    const expired = deliveryStore.listExpiredGuestDeliveries(
+        new Date().toISOString()
+    );
+    for (const delivery of expired) {
+        const folderPath = galleryFolderPath(delivery.id);
+        try {
+            if (folderPath && fs.existsSync(folderPath)) {
+                await removeGalleryRemoteObjects(folderPath);
+                fs.rmSync(folderPath, { recursive: true, force: true });
+            }
+            deliveryStore.deleteDelivery(delivery.id, delivery.ownerId);
+        } catch (error) {
+            console.error(
+                `No se pudo limpiar la galería invitada ${delivery.id}`,
+                error
+            );
+            recordUsage(delivery.ownerId, "errors", 1);
+        }
+    }
+    deliveryStore.deleteOrphanGuestUsers();
+}
 cleanupExpiredTransfers().catch(console.error);
+cleanupExpiredGuestGalleries().catch(console.error);
 
 app.disable("x-powered-by");
 
@@ -1611,6 +1638,46 @@ function guestUploadOwner(req) {
     return deliveryStore.getGuestUploadSession(hashSessionToken(token), Date.now());
 }
 
+function allowGalleryCreator(req, res, next) {
+    const session = getSessionFromRequest(req);
+    if (session) {
+        req.auth = session;
+        req.guestGallery = false;
+        return next();
+    }
+    const currentGuest = guestUploadOwner(req);
+    if (currentGuest) {
+        req.auth = { userId: currentGuest.userId };
+        req.guestGallery = true;
+        return next();
+    }
+    const now = Date.now();
+    const token = createSessionToken();
+    const password = createPasswordRecord(`${uuidv4()}${uuidv4()}`);
+    const userId = deliveryStore.createGuestUser({
+        username: `guest_${uuidv4()}`,
+        passwordHash: password.passwordHash,
+        passwordSalt: password.passwordSalt,
+        createdAt: new Date(now).toISOString()
+    });
+    deliveryStore.createGuestUploadSession({
+        tokenHash: token.tokenHash,
+        userId,
+        createdAt: now,
+        expiresAt: now + GUEST_UPLOAD_SESSION_DURATION_MS
+    });
+    res.cookie(GUEST_UPLOAD_COOKIE_NAME, token.token, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: secureCookies,
+        path: "/",
+        maxAge: GUEST_UPLOAD_SESSION_DURATION_MS
+    });
+    req.auth = { userId };
+    req.guestGallery = true;
+    next();
+}
+
 function allowTransferCreator(req, res, next) {
     if (!TRANSFERS_PRODUCT_ENABLED) {
         return res.status(410).json({
@@ -2522,6 +2589,20 @@ app.get("/", (req, res) => {
 
 app.get(["/enviar", "/send"], (req, res) => res.redirect(301, "/"));
 
+app.get("/guest-gallery-capabilities", (req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.json({
+        enabled: true,
+        requiresAccount: false,
+        maxFiles: GUEST_GALLERY_MAX_FILES,
+        maxImageSize: MAX_PHOTO_SIZE_BYTES,
+        maxVideoSize: MAX_VIDEO_SIZE_BYTES,
+        maxTotalSize: GUEST_GALLERY_MAX_BYTES,
+        galleryLimit: GUEST_GALLERY_LIMIT,
+        retentionHours: GUEST_GALLERY_LIFETIME_HOURS
+    });
+});
+
 app.get("/guest-transfer-capabilities", (req, res) => {
     const limits = economicPlanLimits("free");
     res.set("Cache-Control", "no-store");
@@ -3137,7 +3218,8 @@ app.post(
             "transfer_files_selected", "transfer_verification_started",
             "transfer_email_verified", "transfer_upload_started",
             "transfer_upload_resumed", "transfer_completed", "transfer_failed",
-            "transfer_gallery_clicked", "web_vital"
+            "transfer_gallery_clicked", "guest_gallery_started",
+            "guest_gallery_completed", "guest_gallery_claimed", "web_vital"
         ]);
         if (!allowedEvents.has(eventName)
             || typeof visitorId !== "string"
@@ -3500,6 +3582,69 @@ app.post("/transfers/:transferId/claim", requireAuth, requireSameOrigin,
         }
         deliveryStore.deleteOrphanGuestUsers();
         res.json({ claimed: true, transferId });
+    });
+
+app.post("/galleries/:galleryId/claim", requireAuth, requireSameOrigin,
+    limitSensitiveAction, (req, res) => {
+        const galleryId = req.params.galleryId;
+        if (!validFolderId.test(galleryId)) {
+            return res.status(400).json({ error: "Identificador de galería no válido" });
+        }
+        const alreadyOwned = deliveryStore.getOwnedDelivery(
+            galleryId, req.auth.userId
+        );
+        if (alreadyOwned) {
+            return res.json({ claimed: true, galleryId, alreadyOwned: true });
+        }
+        const guest = guestUploadOwner(req);
+        if (!guest) {
+            return res.status(403).json({
+                error: "Abre Straclase desde el mismo navegador donde creaste la galería",
+                code: "GUEST_GALLERY_SESSION_REQUIRED"
+            });
+        }
+        const delivery = deliveryStore.getOwnedDelivery(galleryId, guest.userId);
+        if (!delivery) {
+            return res.status(404).json({
+                error: "Esta galería no pertenece a este navegador",
+                code: "GUEST_GALLERY_NOT_OWNED"
+            });
+        }
+        const account = userForCurrentBillingEnvironment(
+            deliveryStore.getUserById(req.auth.userId)
+        );
+        const usage = accountUsage(
+            req.auth.userId, account?.plan || "free", account?.planStatus
+        );
+        const galleryBytes = deliveryStorageBytes(delivery);
+        if (usage.storageBytes + usage.reservedGalleryStorageBytes + galleryBytes
+            > usage.storageLimitBytes) {
+            return res.status(403).json({
+                error: "La galería supera el almacenamiento disponible de tu plan",
+                code: "PLAN_STORAGE_LIMIT"
+            });
+        }
+        const result = deliveryStore.claimGuestDelivery({
+            id: galleryId,
+            guestOwnerId: guest.userId,
+            newOwnerId: req.auth.userId,
+            galleryLimit: usage.galleryLimit,
+            updatedAt: new Date().toISOString()
+        });
+        if (!result.ok) {
+            const status = result.code === "GALLERY_EXPIRED" ? 410
+                : result.code === "PLAN_GALLERY_LIMIT" ? 403 : 404;
+            const message = ({
+                GALLERY_EXPIRED: "La galería temporal ha caducado",
+                PLAN_GALLERY_LIMIT:
+                    `Ya tienes ${usage.galleryLimit} galerías. Elimina una antes de guardar esta.`,
+                GUEST_GALLERY_NOT_OWNED:
+                    "Esta galería no pertenece a este navegador"
+            })[result.code] || "No se pudo guardar la galería";
+            return res.status(status).json({ error: message, code: result.code });
+        }
+        deliveryStore.deleteOrphanGuestUsers();
+        res.json({ claimed: true, galleryId });
     });
 
 app.get("/transfers/:transferId/conversion-options", requireAuth, (req, res) => {
@@ -4762,18 +4907,23 @@ app.delete("/deliveries/:folderId", requireAuth, requireSameOrigin, async (req, 
     res.json({ message: "Entrega eliminada correctamente" });
 });
 
-app.post("/upload", requireAuth, requireSameOrigin, limitSensitiveAction, (req, res) => {
+app.post("/upload", requireSameOrigin, limitSensitiveAction, allowGalleryCreator, (req, res) => {
     const account = userForCurrentBillingEnvironment(
         deliveryStore.getUserById(req.auth.userId)
     );
     const usageBeforeUpload = accountUsage(
         req.auth.userId, account?.plan || "free", account?.planStatus
     );
+    const galleryLimit = req.guestGallery
+        ? GUEST_GALLERY_LIMIT
+        : usageBeforeUpload.galleryLimit;
     if (usageBeforeUpload.galleryCount + usageBeforeUpload.reservedGalleryCount
-        >= usageBeforeUpload.galleryLimit) {
+        >= galleryLimit) {
         return res.status(403).json({
-            error: `Ya tienes ${usageBeforeUpload.galleryLimit} galerías. Elimina una antes de crear otra.`,
-            code: "PLAN_GALLERY_LIMIT",
+            error: req.guestGallery
+                ? "Ya creaste una galería rápida. Guárdala en una cuenta para crear más."
+                : `Ya tienes ${galleryLimit} galerías. Elimina una antes de crear otra.`,
+            code: req.guestGallery ? "GUEST_GALLERY_LIMIT" : "PLAN_GALLERY_LIMIT",
             usage: usageBeforeUpload
         });
     }
@@ -4817,13 +4967,37 @@ app.post("/upload", requireAuth, requireSameOrigin, limitSensitiveAction, (req, 
                 error: "Algún archivo no es compatible o supera su límite (50 MB por foto, 500 MB por vídeo)"
             });
         }
+        if (req.guestGallery && photos.length > GUEST_GALLERY_MAX_FILES) {
+            fs.rmSync(folderPath, { recursive: true, force: true });
+            return res.status(400).json({
+                error: `La galería rápida admite hasta ${GUEST_GALLERY_MAX_FILES} fotografías`,
+                code: "GUEST_GALLERY_FILE_LIMIT"
+            });
+        }
 
         const profile = deliveryStore.getBrandProfile(req.auth.userId);
+        const guestDefaults = req.guestGallery ? {
+            clientName: req.body.clientName?.trim() || "Mi galería",
+            clientEmail: "",
+            message: req.body.message?.trim() || "",
+            expiresAt: new Date(
+                Date.now() + GUEST_GALLERY_LIFETIME_HOURS * 60 * 60 * 1000
+            ).toISOString(),
+            viewingEnabled: "true",
+            allowOriginalDownload: "true",
+            allowWebDownload: "true",
+            favoritesEnabled: "true",
+            selectionLimit: "0",
+            status: "published"
+        } : null;
         const validation = validateDeliverySettings({
             ...profile,
-            ...req.body
+            ...req.body,
+            ...(guestDefaults || {})
         }, {
-            maxExpiryDays: planLimits(plan).galleryLifetimeDays
+            maxExpiryDays: req.guestGallery
+                ? 1
+                : planLimits(plan).galleryLifetimeDays
         });
         if (validation.error) {
             fs.rmSync(folderPath, { recursive: true, force: true });
@@ -4846,10 +5020,15 @@ app.post("/upload", requireAuth, requireSameOrigin, limitSensitiveAction, (req, 
             : { passwordHash: null, passwordSalt: null };
 
         const totalSize = photos.reduce((sum, file) => sum + file.size, 0);
-        if (totalSize > MAX_DELIVERY_SIZE_BYTES) {
+        const maximumDeliveryBytes = req.guestGallery
+            ? GUEST_GALLERY_MAX_BYTES
+            : MAX_DELIVERY_SIZE_BYTES;
+        if (totalSize > maximumDeliveryBytes) {
             fs.rmSync(folderPath, { recursive: true, force: true });
             return res.status(400).json({
-                error: "La entrega no puede superar 10 GB"
+                error: req.guestGallery
+                    ? "La galería rápida no puede superar 1 GB"
+                    : "La entrega no puede superar 10 GB"
             });
         }
         if (usageBeforeUpload.storageBytes
@@ -4898,7 +5077,7 @@ app.post("/upload", requireAuth, requireSameOrigin, limitSensitiveAction, (req, 
                 req.auth.userId, account?.plan || "free", account?.planStatus
             );
             if (usageAtSave.galleryCount + usageAtSave.reservedGalleryCount
-                >= usageAtSave.galleryLimit) {
+                >= galleryLimit) {
                 if (remoteRecords.length) {
                     await galleryStorage.deleteKeys(
                         remoteRecords.map((file) => file.objectKey)
@@ -4906,8 +5085,12 @@ app.post("/upload", requireAuth, requireSameOrigin, limitSensitiveAction, (req, 
                 }
                 fs.rmSync(folderPath, { recursive: true, force: true });
                 return res.status(403).json({
-                    error: `Ya tienes ${usageAtSave.galleryLimit} galerías. Elimina una antes de crear otra.`,
-                    code: "PLAN_GALLERY_LIMIT",
+                    error: req.guestGallery
+                        ? "Ya creaste una galería rápida. Guárdala en una cuenta para crear más."
+                        : `Ya tienes ${galleryLimit} galerías. Elimina una antes de crear otra.`,
+                    code: req.guestGallery
+                        ? "GUEST_GALLERY_LIMIT"
+                        : "PLAN_GALLERY_LIMIT",
                     usage: usageAtSave
                 });
             }
@@ -4952,7 +5135,9 @@ app.post("/upload", requireAuth, requireSameOrigin, limitSensitiveAction, (req, 
             message: "Entrega creada correctamente",
             galleryId: folderId,
             photoCount: photos.length,
-            link: `${baseUrl}/s/${folderId}`
+            link: `${baseUrl}/s/${folderId}`,
+            guest: Boolean(req.guestGallery),
+            expiresAt: settings.expiresAt
         });
     });
 });
@@ -5864,6 +6049,7 @@ const cleanupTimer = setInterval(() => {
     deliveryStore.deleteExpiredGuestUploadSessions(now);
     deliveryStore.deleteExpiredTransferSenderVerifications(now);
     cleanupExpiredTransfers().catch(console.error);
+    cleanupExpiredGuestGalleries().catch(console.error);
     deliveryStore.deleteOldAnalyticsEvents(now - 180 * 24 * 60 * 60 * 1000);
     for (const attempts of [
         loginAttempts, galleryAttempts, sensitiveActionAttempts, analyticsAttempts
