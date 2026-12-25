@@ -49,11 +49,14 @@
         <p>Aplicamos controles de acceso, cifrado HTTPS, contraseñas transformadas mediante funciones criptográficas, separación entre cuentas y copias de seguridad. Ningún sistema es infalible; investigaremos y notificaremos las brechas cuando la normativa lo exija.</p>
 
         <h2>9. Cookies y analítica</h2>
-        <p>Straclase utiliza cookies técnicas de sesión necesarias para iniciar sesión y acceder a galerías protegidas. Con tu consentimiento también registra páginas vistas y eventos básicos de registro y acceso, tanto en contadores internos como en PostHog. No se envían contraseñas, tokens, datos de pago, imágenes, archivos ni contenido privado. Cuando existe una sesión, se usa un identificador seudónimo estable que no contiene el correo. Puedes aceptar, rechazar o cambiar esta preferencia desde el control visible de analítica. Si rechazas, la analítica opcional permanece desactivada.</p>
+        <p>Straclase utiliza cookies técnicas de sesión necesarias para iniciar sesión y acceder a galerías protegidas. Con tu consentimiento también registra páginas vistas y eventos básicos de registro y acceso, tanto en contadores internos como en PostHog. No se envían contraseñas, tokens, datos de pago, imágenes, archivos ni contenido privado. Cuando existe una sesión, se usa un identificador seudónimo estable que no contiene el correo. La medición opcional está desactivada por defecto. Puedes cambiar esta preferencia en este navegador en cualquier momento.</p>
+        <label><input id="analyticsConsent" type="checkbox" disabled> Permitir la medición de visitas y uso</label>
+        <p id="consentStatus" role="status"></p>
 
         <h2>10. Cambios</h2>
         <p>Podremos actualizar esta política para reflejar cambios legales o del servicio. La fecha visible al inicio identifica la versión vigente.</p>
     </article>
     <footer><a href="/login">Volver</a><a href="/terminos">Términos de uso</a></footer>
+    <script src="/analytics.js?v=compact2"></script>
 </body>
 </html>

@@ -50,20 +50,10 @@ a { color: inherit; }
 .eyebrow { margin: 0 0 14px; color: var(--accent); font-size: 10px; font-weight: 800; letter-spacing: .18em; }
 
 .hero {
-    width: min(1200px, calc(100% - 40px));
-    min-height: calc(100vh - 76px);
+    width: min(660px, calc(100% - 40px));
     margin: auto;
-    padding: 54px 0 88px;
-    display: grid;
-    grid-template-columns: minmax(0, .9fr) minmax(440px, 1.1fr);
-    gap: clamp(52px, 8vw, 118px);
-    align-items: center;
+    padding: clamp(24px, 5vw, 64px) 0;
 }
-.hero-copy h1 { margin: 0; font: 400 clamp(58px, 6vw, 92px)/.92 Georgia, serif; letter-spacing: -.055em; }
-.hero-copy h1 em { color: var(--accent); font-weight: 400; }
-.hero-lead { max-width: 520px; margin: 30px 0; color: var(--muted); font-size: 17px; line-height: 1.6; }
-.hero-actions { display: flex; align-items: center; gap: 18px; }
-.hero-actions span { color: var(--muted); font-size: 12px; }
 
 .quick-gallery {
     width: 100%;
@@ -75,7 +65,7 @@ a { color: inherit; }
     backdrop-filter: blur(18px);
 }
 .quick-gallery-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
-.quick-gallery-heading h2 { margin: 0; font: 400 clamp(34px, 4vw, 48px)/1 Georgia, serif; letter-spacing: -.035em; }
+.quick-gallery-heading h1 { margin: 0; font: 400 clamp(34px, 4vw, 48px)/1 Georgia, serif; letter-spacing: -.035em; }
 .quick-badge { padding: 8px 11px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 10px; white-space: nowrap; }
 #quickGalleryForm { margin-top: 30px; }
 .quick-field { display: grid; gap: 8px; color: var(--muted); font-size: 11px; font-weight: 750; }
@@ -163,8 +153,6 @@ footer { width: min(1240px, 100%); min-height: 90px; margin: auto; padding: 30px
 footer nav { display: flex; gap: 18px; }
 
 @media (max-width: 900px) {
-    .hero { min-height: auto; grid-template-columns: 1fr; padding-top: 70px; }
-    .hero-copy { max-width: 680px; }
     .quick-gallery { width: min(650px, 100%); justify-self: center; }
 }
 @media (max-width: 640px) {
@@ -172,12 +160,8 @@ footer nav { display: flex; gap: 18px; }
     .wordmark img { width: 48px; }
     .site-header nav > a:not(.button) { display: none; }
     .site-header .button { min-height: 40px; padding: 0 15px; }
-    .hero { width: min(100% - 28px, 560px); padding: 54px 0 68px; gap: 50px; }
-    .hero-copy h1 { font-size: clamp(49px, 15vw, 68px); }
-    .hero-lead { margin: 23px 0; font-size: 15px; }
-    .hero-actions { align-items: flex-start; flex-direction: column; gap: 11px; }
     .quick-gallery { padding: 23px 18px; border-radius: 20px; }
-    .quick-gallery-heading h2 { font-size: 36px; }
+    .quick-gallery-heading h1 { font-size: 36px; }
     .quick-preview { grid-template-columns: repeat(5, 1fr); }
     .quick-result-actions { grid-template-columns: 1fr; }
     .demo-cover { min-height: 310px; }

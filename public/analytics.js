@@ -110,7 +110,7 @@
         }
     }
 
-    const initialization = initializePostHog();
+    let initialization = consent() === "granted" ? initializePostHog() : Promise.resolve();
 
     function recordInternal(eventName, properties) {
         const payload = {
@@ -147,7 +147,7 @@
         recordInternal(eventName, safe);
         await initialization.catch(() => {});
         try {
-            if (posthogReady) window.posthog.capture(eventName, {
+            if (posthogReady && consent() === "granted") window.posthog.capture(eventName, {
                 page_path: safePath(),
                 traffic_source: safeSource(),
                 ...safe
@@ -175,15 +175,14 @@
     }
 
     function setConsent(value) {
-        try { localStorage.setItem(CONSENT_KEY, value); } catch {}
-        initialization.then(() => {
-            try {
-                if (!posthogReady) return;
-                if (value === "granted") window.posthog.opt_in_capturing();
-                else window.posthog.opt_out_capturing();
-            } catch {}
-        });
-        if (value === "granted") capturePageview();
+        try { localStorage.setItem(CONSENT_KEY, value); } catch { return; }
+        if (value === "granted") {
+            if (!posthogReady) initialization = initializePostHog();
+            else window.posthog.opt_in_capturing();
+            capturePageview();
+        } else if (posthogReady) {
+            window.posthog.opt_out_capturing();
+        }
     }
 
     function resetIdentity() {
@@ -240,38 +239,17 @@
         window.addEventListener("pagehide", flush);
     }
 
-    function renderConsent() {
-        let panel = document.getElementById("analyticsConsent");
-        if (!panel) {
-            panel = document.createElement("section");
-            panel.id = "analyticsConsent";
-            panel.className = "analytics-consent";
-            panel.setAttribute("aria-label", "Preferencias de analítica");
-            panel.innerHTML = '<div><strong>Analítica respetuosa</strong><p>Con tu permiso, medimos visitas y uso básico para mejorar Straclase. No analizamos imágenes, archivos, contraseñas ni pagos. <a href="/privacidad">Más información</a></p></div><div class="analytics-consent-actions"><button type="button" data-consent="denied">Rechazar</button><button type="button" class="accept" data-consent="granted">Aceptar</button></div>';
-            document.body.append(panel);
-            panel.addEventListener("click", (event) => {
-                const choice = event.target.dataset.consent;
-                if (!choice) return;
-                setConsent(choice);
-                panel.hidden = true;
-                preferences.hidden = false;
-            });
-        }
-        let preferences = document.getElementById("analyticsPreferences");
-        if (!preferences) {
-            preferences = document.createElement("button");
-            preferences.id = "analyticsPreferences";
-            preferences.className = "analytics-preferences";
-            preferences.type = "button";
-            preferences.textContent = "Preferencias de analítica";
-            preferences.addEventListener("click", () => {
-                panel.hidden = false;
-                preferences.hidden = true;
-            });
-            document.body.append(preferences);
-        }
-        panel.hidden = Boolean(consent());
-        preferences.hidden = !panel.hidden;
+    const preference = document.getElementById("analyticsConsent");
+    if (preference) {
+        preference.checked = consent() === "granted";
+        preference.disabled = false;
+        preference.addEventListener("change", () => {
+            const value = preference.checked ? "granted" : "denied";
+            setConsent(value);
+            preference.checked = consent() === "granted";
+            document.getElementById("consentStatus").textContent = consent() === value
+                ? "Preferencia guardada." : "El navegador no ha permitido guardar la preferencia.";
+        });
     }
 
     window.straclaseAnalytics = {
@@ -282,7 +260,6 @@
         consent: () => consent()
     };
 
-    renderConsent();
     initWebVitals();
     if (consent() === "granted") capturePageview();
     window.addEventListener("popstate", capturePageview);

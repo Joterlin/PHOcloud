@@ -701,7 +701,6 @@ function clearSelection() {
 clearSelectionButton.addEventListener("click", clearSelection);
 
 function appendDeliverySettings(formData) {
-    formData.append("clientEmail", byId("clientEmail").value.trim());
     formData.append("message", byId("deliveryMessage").value.trim());
     formData.append("password", byId("galleryPassword").value);
     formData.append("expiresAt", dateInputToIso(byId("expiresAt").value));
@@ -914,12 +913,26 @@ for (const [inputId, prefix] of [
     });
 }
 
+const toggleCreator = byId("toggleCreator");
+const galleryCreator = byId("galleryCreator");
+
+function setCreatorOpen(open) {
+    galleryCreator.hidden = !open;
+    toggleCreator.setAttribute("aria-expanded", String(open));
+    toggleCreator.textContent = open ? "Cerrar" : "＋ Nueva galería";
+    if (open) {
+        const limited = !byId("planLimitNotice").hidden;
+        (limited ? byId("viewPlansFromLimit") : clientName).focus();
+    }
+}
+
+toggleCreator.addEventListener("click", () => setCreatorOpen(galleryCreator.hidden));
 createDeliveryButton.addEventListener("click", createDelivery);
 
 async function createDelivery() {
     const name = clientName.value.trim();
     if (!name) {
-        showError("Escribe el nombre del cliente, empresa o evento");
+        showError("Escribe el nombre de la galería");
         clientName.focus();
         return;
     }
@@ -961,10 +974,10 @@ async function createDelivery() {
         result.hidden = false;
         clearTimeout(resultHideTimer);
         resultHideTimer = setTimeout(() => { result.hidden = true; }, 6500);
+        setCreatorOpen(false);
         const createdDeliveryId = data.galleryId;
         clearSelection();
         clientName.value = "";
-        byId("clientEmail").value = "";
         byId("deliveryMessage").value = "";
         byId("galleryPassword").value = "";
         byId("expiresAt").value = "";
@@ -1011,6 +1024,7 @@ function setUploading(uploading) {
         accountData?.usage
         && accountData.usage.galleryCount >= accountData.usage.galleryLimit
     );
+    toggleCreator.disabled = uploading;
     createDeliveryButton.disabled = uploading || galleryLimitReached;
     addMorePhotos.disabled = uploading;
     clearSelectionButton.disabled = uploading;
@@ -1280,7 +1294,8 @@ byId("closeAnalyticsDialog").addEventListener("click", () => analyticsDialog.clo
 accountButton.addEventListener("click", () => accountDialog.showModal());
 byId("closeAccountDialog").addEventListener("click", () => accountDialog.close());
 byId("viewPlansFromLimit").addEventListener("click", () => {
-    showProduct("galleries");
+    setCreatorOpen(false);
+    toggleCreator.focus();
     byId("deliveriesPanel").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
@@ -1515,9 +1530,15 @@ function createDeliveryCard(delivery) {
     const remove = actionButton("Eliminar", "delivery-delete", () => {
         openDeleteDeliveryDialog(delivery);
     });
-    actions.append(open);
-    if (delivery.viewingEnabled) actions.append(copy, send);
-    actions.append(edit, remove);
+    const more = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "Más opciones";
+    more.append(summary, open);
+    if (delivery.viewingEnabled) more.append(send);
+    more.append(remove);
+    actions.append(edit);
+    if (delivery.viewingEnabled) actions.append(copy);
+    actions.append(more);
     body.append(name, details, badges, actions);
     card.appendChild(body);
     return card;
@@ -2468,7 +2489,6 @@ function showProduct(product) {
 
 function showWorkspaceView(view, updateUrl = true) {
     const selected = "galleries";
-    byId("galleryCreator").hidden = false;
     byId("deliveriesPanel").hidden = false;
     transferCreator.hidden = true;
     transfersPanel.hidden = true;
@@ -3097,7 +3117,7 @@ function openDeleteTransferDialog(transfer) {
 
 deleteAllDeliveriesButton.addEventListener("click", () => {
     pendingDeletion = { type: "all" };
-    deleteDialogTitle.textContent = "Eliminar todas las entregas";
+    deleteDialogTitle.textContent = "Eliminar todas las galerías";
     deleteDialogMessage.textContent = "Se borrarán todas las galerías y fotografías. Esta acción no se puede deshacer.";
     confirmDeleteButton.textContent = "Eliminar todas";
     confirmDeleteButton.disabled = false;
@@ -3106,9 +3126,9 @@ deleteAllDeliveriesButton.addEventListener("click", () => {
 
 function openDeleteDeliveryDialog(delivery) {
     pendingDeletion = { type: "single", delivery };
-    deleteDialogTitle.textContent = "Eliminar entrega";
-    deleteDialogMessage.textContent = `Se eliminará la entrega de ${delivery.clientName} y todas sus fotografías.`;
-    confirmDeleteButton.textContent = "Eliminar entrega";
+    deleteDialogTitle.textContent = "Eliminar galería";
+    deleteDialogMessage.textContent = `Se eliminará la galería de ${delivery.clientName} y todas sus fotografías.`;
+    confirmDeleteButton.textContent = "Eliminar galería";
     confirmDeleteButton.disabled = false;
     deleteDialog.showModal();
 }

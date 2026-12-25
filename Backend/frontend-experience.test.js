@@ -78,9 +78,9 @@ test("Straclase se presenta y funciona únicamente como plataforma de galerías"
     assert.match(dashboardScript, /const selected = "galleries"/);
     assert.match(dashboardScript, /transferCreator\.hidden = true/);
     assert.match(home, /Galerías profesionales para fotógrafos/);
-    assert.match(home, /Crear mi primera galería/);
+    assert.doesNotMatch(home, /Crear mi primera galería|hero-copy|Laura & Daniel/);
     assert.match(home, /id="quickGalleryForm"/);
-    assert.match(home, /Sin registro · lista en minutos/);
+    assert.doesNotMatch(dashboard, /Laura y Daniel|PASO 0[12]|id="clientEmail"/);
     assert.match(home, /Guardar en mi espacio/);
     const homeScript = read("public/home.js");
     assert.match(homeScript, /straclase-pending-gallery-claim/);
@@ -208,6 +208,8 @@ test("la analítica es consentida, privada y muestra únicamente datos reales", 
     assert.match(loginScript, /capture\("signup_started"\)/);
     assert.match(loginScript, /capture\("signup_completed"\)/);
     assert.match(loginScript, /capture\("login_completed"\)/);
+    assert.doesNotMatch(analytics, /Analítica respetuosa|analyticsPreferences/);
+    assert.match(read("public/privacy.html"), /id="analyticsConsent"/);
     assert.match(analytics, /autocapture: false/);
     assert.match(analytics, /disable_session_recording: true/);
     assert.match(analytics, /opt_out_capturing_by_default: true/);

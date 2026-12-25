@@ -11,8 +11,7 @@
     <link rel="apple-touch-icon" href="/assets/straclase-icon-192.png">
     <link rel="manifest" href="/site.webmanifest">
     <script src="/theme.js?v=20260910-2"></script>
-    <link rel="stylesheet" href="/style.css?v=20261115-copy1">
-    <link rel="stylesheet" href="/analytics.css?v=1">
+    <link rel="stylesheet" href="/style.css?v=gallery-library-1">
 </head>
 <body>
     <main>
@@ -26,9 +25,6 @@
                 <span id="accountName">Mi cuenta</span>
                 <small id="accountPlan">Plan gratuito</small>
             </button>
-            <button id="analyticsButton" type="button" hidden>Estadísticas</button>
-            <button id="brandSettingsButton" type="button">Mi marca</button>
-            <button id="logoutButton" type="button">Cerrar sesión</button>
         </nav>
 
         <nav class="product-switch" aria-label="Espacio de trabajo" hidden>
@@ -36,14 +32,13 @@
             <button id="showGalleries" class="is-active" type="button">Galerías</button>
         </nav>
 
-        <section id="galleryCreator" class="creator-card" aria-labelledby="newDeliveryTitle">
-            <div class="section-heading">
-                <div>
-                    <p class="step-label">NUEVA GALERÍA</p>
-                    <h2 id="newDeliveryTitle">Nueva galería</h2>
-                </div>
-            </div>
+        <header class="deliveries-heading">
+            <h2 id="libraryTitle">Mis galerías</h2>
+            <button class="primary" type="button" id="toggleCreator" aria-controls="galleryCreator"
+                aria-expanded="false">＋ Nueva galería</button>
+        </header>
 
+        <section id="galleryCreator" class="creator-card" aria-label="Nueva galería" hidden>
             <div id="planLimitNotice" class="plan-limit-notice" hidden>
                 <div>
                     <strong>Has alcanzado el límite de galerías</strong>
@@ -75,23 +70,16 @@
 
                 <div class="builder-workspace">
                     <section id="builderDetails" class="builder-panel" data-builder-panel="details">
-                        <div class="builder-panel-heading"><p>PASO 01</p><h3>Detalles</h3></div>
                         <div class="options-grid create-identity-grid">
-                            <label class="field" for="clientName">Cliente, empresa, evento…
+                            <label class="field" for="clientName">Nombre de la galería
                                 <input id="clientName" type="text"
-                                    placeholder="Ej. Boda de Laura y Daniel"
                                     maxlength="80" required>
-                            </label>
-                            <label class="field" for="clientEmail">Correo
-                                <input id="clientEmail" type="email" maxlength="254"
-                                    placeholder="contacto@correo.com">
                             </label>
                         </div>
                         <button class="builder-continue primary" type="button" data-builder-next="photos" hidden>Continuar a fotografías</button>
                     </section>
 
                     <section id="builderPhotos" class="builder-panel" data-builder-panel="photos">
-                        <div class="builder-panel-heading"><p>PASO 02</p><h3>Fotografías</h3></div>
                         <input id="fileInput" type="file"
                             accept=".jpg,.jpeg,.png,.gif,.webp,.avif,.heic,.heif,.mp4,.mov,.m4v,.webm"
                             hidden multiple>
@@ -219,7 +207,7 @@
                     </section>
 
                     <footer class="builder-footer">
-                        <span></span>
+                        <span>Después podrás elegir la portada y configurar el acceso.</span>
                         <button id="createDeliveryButton" type="button" class="primary create-button">Crear galería</button>
                     </footer>
                 </div>
@@ -273,7 +261,7 @@
 
         <section id="result" hidden aria-live="polite">
             <div class="successIcon">✓</div>
-            <h2>Entrega creada</h2>
+            <h2>Galería creada</h2>
             <p id="photoCount"></p>
             <input id="linkInput" type="text" readonly aria-label="Enlace de la galería">
             <div class="actions">
@@ -295,15 +283,8 @@
             </div>
         </section>
 
-        <section id="deliveriesPanel">
-            <div class="deliveries-heading">
-                <div>
-                    <p class="step-label">GALERÍAS</p>
-                    <h2>Mis galerías</h2>
-                </div>
-                <button id="deleteAllDeliveries" type="button" disabled>Eliminar todas</button>
-            </div>
-            <p id="deliveriesEmpty" hidden>Sin galerías.</p>
+        <section id="deliveriesPanel" aria-labelledby="libraryTitle">
+            <p id="deliveriesEmpty" hidden>Tu primera galería empieza con un nombre y unas fotos. Pulsa «Nueva galería» para empezar.</p>
             <div id="deliveriesList" aria-live="polite"></div>
         </section>
 
@@ -372,6 +353,11 @@
                 <div><strong id="accountDisplayName"></strong><p id="accountEmail"></p></div>
                 <span id="accountPlanBadge">Gratis</span>
             </div>
+            <div class="actions">
+            <button id="analyticsButton" class="secondary small-button" type="button" hidden>Estadísticas</button>
+            <button id="brandSettingsButton" class="secondary small-button" type="button">Mi marca</button>
+            <button id="logoutButton" class="secondary small-button" type="button">Cerrar sesión</button>
+            </div>
             <section class="usage-card">
                 <div class="usage-heading"><strong>Galerías utilizadas</strong><span id="galleryUsageText">0/3 galerías</span></div>
                 <div class="usage-track"><div id="galleryUsageBar"></div></div>
@@ -383,6 +369,10 @@
                 <div class="usage-track" hidden><div id="monthlyTransferUsageBar"></div></div>
                 <div class="account-system-status"><span>Copias de seguridad</span><strong id="backupStatusText">Comprobando…</strong></div>
             </section>
+            <details class="library-management">
+                <summary>Gestionar galerías</summary>
+                <button id="deleteAllDeliveries" type="button" disabled>Eliminar todas las galerías</button>
+            </details>
             <section class="pricing-preview" aria-labelledby="pricingPreviewTitle">
                 <div class="pricing-preview-heading">
                     <div>
@@ -609,7 +599,7 @@
             </div>
             <input id="editDeliveryId" type="hidden">
             <div class="options-grid">
-                <label class="field" for="editClientName">Cliente, empresa, evento…
+                <label class="field" for="editClientName">Nombre de la galería
                     <input id="editClientName" type="text" maxlength="80" required>
                 </label>
                 <label class="field" for="editClientEmail">Correo para enviar la galería
@@ -828,7 +818,7 @@
         </form>
     </dialog>
 
-    <script src="/analytics.js?v=1"></script>
-    <script src="/script.js?v=20261115-copy1"></script>
+    <script src="/analytics.js?v=compact2"></script>
+    <script src="/script.js?v=gallery-library-1"></script>
 </body>
 </html>
