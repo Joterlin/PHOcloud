@@ -4,7 +4,7 @@ const express = require("express");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
-const { createHash, randomBytes, randomInt, timingSafeEqual } = require("crypto");
+const { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } = require("crypto");
 const { PassThrough, Readable, Transform } = require("stream");
 const { pipeline } = require("stream/promises");
 const { ZipArchive } = require("archiver");
@@ -1638,6 +1638,21 @@ function guestUploadOwner(req) {
     return deliveryStore.getGuestUploadSession(hashSessionToken(token), Date.now());
 }
 
+function guestGalleryClaimKey(guestToken, galleryId) {
+    return createHmac("sha256", guestToken)
+        .update(`straclase:claim-gallery:${galleryId}`)
+        .digest("base64url");
+}
+
+function galleryClaimFrom(input) {
+    const id = input?.claimGallery;
+    const key = input?.claimKey;
+    if (typeof id !== "string" || !validFolderId.test(id)
+        || typeof key !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(key)) return null;
+    const delivery = deliveryStore.getGuestDeliveryClaim(id, hashSessionToken(key));
+    return delivery ? { delivery, key } : null;
+}
+
 function allowGalleryCreator(req, res, next) {
     const session = getSessionFromRequest(req);
     if (session) {
@@ -1649,6 +1664,7 @@ function allowGalleryCreator(req, res, next) {
     if (currentGuest) {
         req.auth = { userId: currentGuest.userId };
         req.guestGallery = true;
+        req.guestGalleryToken = readCookie(req.headers.cookie, GUEST_UPLOAD_COOKIE_NAME);
         return next();
     }
     const now = Date.now();
@@ -1675,6 +1691,7 @@ function allowGalleryCreator(req, res, next) {
     });
     req.auth = { userId };
     req.guestGallery = true;
+    req.guestGalleryToken = token.token;
     next();
 }
 
@@ -1846,7 +1863,11 @@ async function issueAccountLink(req, user, purpose) {
         expiresAt
     });
     const route = purpose === "verify_email" ? "verify" : "reset";
-    const link = `${publicBaseUrl(req)}/login?mode=${route}&token=${encodeURIComponent(token.token)}`;
+    const claim = purpose === "verify_email" ? galleryClaimFrom(req.body) : null;
+    const continuation = claim && !isExpired(claim.delivery)
+        ? "#" + new URLSearchParams({ claimGallery: claim.delivery.id, claimKey: claim.key })
+        : "";
+    const link = `${publicBaseUrl(req)}/login?mode=${route}&token=${encodeURIComponent(token.token)}${continuation}`;
     const result = await sendAccountLink({
         to: user.email,
         displayName: user.displayName || user.email || "Usuario",
@@ -3584,8 +3605,29 @@ app.post("/transfers/:transferId/claim", requireAuth, requireSameOrigin,
         res.json({ claimed: true, transferId });
     });
 
+app.post("/galleries/guest/recover", requireSameOrigin, limitSensitiveAction, (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const guest = guestUploadOwner(req);
+    if (!guest) return res.status(204).end();
+    const guestToken = readCookie(req.headers.cookie, GUEST_UPLOAD_COOKIE_NAME);
+    const baseUrl = publicBaseUrl(req);
+    const delivery = deliveryStore.recoverGuestDelivery(
+        guest.userId, new Date().toISOString(),
+        (id) => hashSessionToken(guestGalleryClaimKey(guestToken, id))
+    );
+    if (!delivery) return res.status(204).end();
+    res.json({
+        galleryId: delivery.id,
+        photoCount: delivery.photoCount,
+        name: delivery.clientName,
+        link: `${baseUrl}/s/${delivery.id}`,
+        saveKey: guestGalleryClaimKey(guestToken, delivery.id)
+    });
+});
+
 app.post("/galleries/:galleryId/claim", requireAuth, requireSameOrigin,
     limitSensitiveAction, (req, res) => {
+        res.set("Cache-Control", "no-store");
         const galleryId = req.params.galleryId;
         if (!validFolderId.test(galleryId)) {
             return res.status(400).json({ error: "Identificador de galería no válido" });
@@ -3596,18 +3638,18 @@ app.post("/galleries/:galleryId/claim", requireAuth, requireSameOrigin,
         if (alreadyOwned) {
             return res.json({ claimed: true, galleryId, alreadyOwned: true });
         }
-        const guest = guestUploadOwner(req);
-        if (!guest) {
+        const proof = galleryClaimFrom({ claimGallery: galleryId, claimKey: req.body?.claimKey });
+        const guest = proof ? { userId: proof.delivery.ownerId } : guestUploadOwner(req);
+        const delivery = guest && deliveryStore.getOwnedDelivery(galleryId, guest.userId);
+        if (!delivery) {
             return res.status(403).json({
-                error: "Abre Straclase desde el mismo navegador donde creaste la galería",
-                code: "GUEST_GALLERY_SESSION_REQUIRED"
+                error: "Usa el enlace privado «Guardar en mi espacio». Si la galería sigue disponible, puedes recuperar ese enlace desde la portada donde la creaste.",
+                code: "GUEST_GALLERY_SAVE_LINK_REQUIRED"
             });
         }
-        const delivery = deliveryStore.getOwnedDelivery(galleryId, guest.userId);
-        if (!delivery) {
-            return res.status(404).json({
-                error: "Esta galería no pertenece a este navegador",
-                code: "GUEST_GALLERY_NOT_OWNED"
+        if (isExpired(delivery)) {
+            return res.status(410).json({
+                error: "La galería temporal ha caducado", code: "GALLERY_EXPIRED"
             });
         }
         const account = userForCurrentBillingEnvironment(
@@ -3639,7 +3681,7 @@ app.post("/galleries/:galleryId/claim", requireAuth, requireSameOrigin,
                 PLAN_GALLERY_LIMIT:
                     `Ya tienes ${usage.galleryLimit} galerías. Elimina una antes de guardar esta.`,
                 GUEST_GALLERY_NOT_OWNED:
-                    "Esta galería no pertenece a este navegador"
+                    "Esta galería ya no se puede añadir a tu espacio"
             })[result.code] || "No se pudo guardar la galería";
             return res.status(status).json({ error: message, code: result.code });
         }
@@ -5042,6 +5084,8 @@ app.post("/upload", requireSameOrigin, limitSensitiveAction, allowGalleryCreator
             });
         }
 
+        const saveKey = req.guestGallery
+            ? guestGalleryClaimKey(req.guestGalleryToken, folderId) : null;
         let remoteRecords = [];
         try {
             await createPreviews(
@@ -5103,7 +5147,8 @@ app.post("/upload", requireSameOrigin, limitSensitiveAction, allowGalleryCreator
                 createdAt,
                 publishedAt: settings.status === "published" ? createdAt : null,
                 updatedAt: createdAt,
-                photoCount: photos.length
+                photoCount: photos.length,
+                guestClaimHash: saveKey ? hashSessionToken(saveKey) : null
             });
             deliveryStore.saveSelectionSettings({
                 deliveryId: folderId,
@@ -5130,6 +5175,7 @@ app.post("/upload", requireSameOrigin, limitSensitiveAction, allowGalleryCreator
         }
 
         const baseUrl = publicBaseUrl(req);
+        res.set("Cache-Control", "no-store");
 
         res.status(201).json({
             message: "Entrega creada correctamente",
@@ -5137,6 +5183,7 @@ app.post("/upload", requireSameOrigin, limitSensitiveAction, allowGalleryCreator
             photoCount: photos.length,
             link: `${baseUrl}/s/${folderId}`,
             guest: Boolean(req.guestGallery),
+            ...(saveKey ? { saveKey } : {}),
             expiresAt: settings.expiresAt
         });
     });

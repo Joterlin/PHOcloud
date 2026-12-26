@@ -23,6 +23,8 @@
     const openLink = document.getElementById("quickOpenGallery");
     const saveLink = document.getElementById("quickSaveGallery");
     const copyButton = document.getElementById("quickCopyLink");
+    const copySaveButton = document.getElementById("quickCopySaveLink");
+    const privateLink = document.getElementById("quickPrivateLink");
     const defaultLimits = {
         maxFiles: 100,
         maxImageSize: 50 * 1024 * 1024,
@@ -115,6 +117,25 @@
         progress.setAttribute("aria-valuenow", String(percent));
     }
 
+    function showCreatedGallery(created) {
+        resultLink.value = created.link;
+        openLink.href = created.link;
+        const next = new URLSearchParams({ claimGallery: created.galleryId });
+        if (created.saveKey) {
+            const fragment = new URLSearchParams({
+                claimGallery: created.galleryId,
+                claimKey: created.saveKey
+            });
+            saveLink.href = `/login?mode=register#${fragment}`;
+            privateLink.value = saveLink.href;
+            copySaveButton.hidden = false;
+        } else {
+            saveLink.href = `/app?${next}`;
+        }
+        form.hidden = true;
+        result.hidden = false;
+    }
+
     function uploadGallery(formData) {
         return new Promise((resolve, reject) => {
             const request = new XMLHttpRequest();
@@ -195,15 +216,7 @@
         });
         try {
             const created = await uploadGallery(data);
-            resultLink.value = created.link;
-            openLink.href = created.link;
-            const next = `/app?claimGallery=${encodeURIComponent(created.galleryId)}`;
-            saveLink.href = `/login?mode=register&next=${encodeURIComponent(next)}`;
-            try {
-                localStorage.setItem("straclase-pending-gallery-claim", created.galleryId);
-            } catch {}
-            form.hidden = true;
-            result.hidden = false;
+            showCreatedGallery(created);
             setProgress(100);
             result.focus({ preventScroll: true });
             window.straclaseAnalytics?.capture("guest_gallery_completed", {
@@ -229,6 +242,28 @@
             copyButton.textContent = "Copia el enlace";
         }
     });
+
+    copySaveButton.addEventListener("click", async () => {
+        try {
+            await navigator.clipboard.writeText(privateLink.value);
+            copySaveButton.textContent = "Enlace privado copiado";
+            setTimeout(() => {
+                copySaveButton.textContent = "Copiar enlace privado para guardar";
+            }, 1800);
+        } catch {
+            privateLink.hidden = false;
+            privateLink.select();
+        }
+    });
+
+    fetch("/galleries/guest/recover", { method: "POST" })
+        .then((response) => response.status === 200 ? response.json() : null)
+        .then((created) => {
+            if (!created || uploading || result.hidden === false || selectedFiles.length) return;
+            exampleLabel.textContent = "Tu galería";
+            exampleTitle.textContent = created.name;
+            showCreatedGallery(created);
+        }).catch(() => {});
 
     fetch("/guest-gallery-capabilities")
         .then((response) => response.ok ? response.json() : null)

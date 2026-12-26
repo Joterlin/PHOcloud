@@ -87,7 +87,8 @@ test("Straclase se presenta y funciona únicamente como plataforma de galerías"
     assert.doesNotMatch(dashboard, /Laura y Daniel|PASO 0[12]|id="clientEmail"/);
     assert.match(home, /Guardar en mi espacio/);
     const homeScript = read("public/home.js");
-    assert.match(homeScript, /straclase-pending-gallery-claim/);
+    assert.match(homeScript, /claimKey: created\.saveKey/);
+    assert.match(homeScript, /fetch\("\/galleries\/guest\/recover"/);
     assert.match(homeScript, /guest_gallery_completed/);
     assert.match(server, /app\.get\("\/guest-gallery-capabilities"/);
     assert.match(server, /app\.post\("\/galleries\/:galleryId\/claim"/);

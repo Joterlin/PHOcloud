@@ -543,6 +543,7 @@ test("recorrido de registro, permisos de visualización y envío", async () => {
         const guestGalleryData = await guestGalleryUpload.json();
         assert.equal(guestGalleryUpload.status, 201);
         assert.equal(guestGalleryData.guest, true);
+        assert.match(guestGalleryData.saveKey, /^[A-Za-z0-9_-]{43}$/);
         assert.ok(Date.parse(guestGalleryData.expiresAt) > Date.now());
         assert.ok(Date.parse(guestGalleryData.expiresAt)
             <= Date.now() + 24 * 60 * 60 * 1000 + 5000);
@@ -550,6 +551,28 @@ test("recorrido de registro, permisos de visualización y envío", async () => {
         const guestGalleryCookie = guestGalleryUpload.headers.getSetCookie()
             .map((value) => value.split(";", 1)[0]).join("; ");
         assert.match(guestGalleryCookie, /phocloud_guest_sender=/);
+        const galleryClaimUrl = `${baseUrl}/galleries/${guestGalleryData.galleryId}/claim`;
+        const recoveryUrl = `${baseUrl}/galleries/guest/recover`;
+        assert.equal((await jsonRequest(recoveryUrl, { method: "POST" })).response.status, 204);
+        const recovered = await jsonRequest(recoveryUrl, {
+            method: "POST", cookie: guestGalleryCookie
+        });
+        assert.equal(recovered.response.status, 200);
+        assert.equal(recovered.data.saveKey, guestGalleryData.saveKey);
+        assert.equal(recovered.data.link, guestGalleryData.link);
+        const guestGalleryPublic = await jsonRequest(`${baseUrl}/gallery/${guestGalleryData.galleryId}`);
+        assert.equal(guestGalleryPublic.response.status, 200);
+        assert.ok(!JSON.stringify(guestGalleryPublic.data).includes(guestGalleryData.saveKey));
+        const claimData = {
+            claimGallery: guestGalleryData.galleryId,
+            claimKey: guestGalleryData.saveKey
+        };
+        assert.equal((await jsonRequest(galleryClaimUrl, {
+            method: "POST", body: { claimKey: "a".repeat(43) }, cookie
+        })).response.status, 403);
+        assert.equal((await jsonRequest(galleryClaimUrl, {
+            method: "POST", body: claimData
+        })).response.status, 401);
         const secondGuestGallery = new FormData();
         secondGuestGallery.append("clientName", "Otra galería");
         secondGuestGallery.append("photos", new File(
@@ -562,18 +585,40 @@ test("recorrido de registro, permisos de visualización y envío", async () => {
         });
         assert.equal(rejectedGuestGallery.status, 403);
         assert.equal((await rejectedGuestGallery.json()).code, "GUEST_GALLERY_LIMIT");
-        const claimedGallery = await jsonRequest(
-            `${baseUrl}/galleries/${guestGalleryData.galleryId}/claim`,
-            { method: "POST", cookie: `${cookie}; ${guestGalleryCookie}` }
-        );
+        const galleryRegistration = await jsonRequest(`${baseUrl}/auth/register`, {
+            method: "POST",
+            body: { ...registration, email: "galeria@example.com", acceptTerms: true, ...claimData }
+        });
+        assert.equal(galleryRegistration.response.status, 201);
+        const verifyGalleryLink = new URL(galleryRegistration.data.devLink);
+        const emailClaim = new URLSearchParams(verifyGalleryLink.hash.slice(1));
+        assert.equal(emailClaim.get("claimGallery"), claimData.claimGallery);
+        assert.equal(emailClaim.get("claimKey"), claimData.claimKey);
+        assert.equal(verifyGalleryLink.searchParams.has("claimKey"), false);
+        const galleryVerification = await jsonRequest(`${baseUrl}/auth/verify-email`, {
+            method: "POST", body: { token: verifyGalleryLink.searchParams.get("token") }
+        });
+        assert.equal(galleryVerification.response.status, 200);
+        const newBrowserCookie = galleryVerification.response.headers.getSetCookie()
+            .map((value) => value.split(";", 1)[0]).join("; ");
+        const claimedGallery = await jsonRequest(galleryClaimUrl, {
+            method: "POST", cookie: newBrowserCookie,
+            body: { claimKey: emailClaim.get("claimKey") }
+        });
         assert.equal(claimedGallery.response.status, 200);
         assert.equal(claimedGallery.data.claimed, true);
         assert.equal((await jsonRequest(
-            `${baseUrl}/deliveries/${guestGalleryData.galleryId}`, { cookie }
+            `${baseUrl}/deliveries/${guestGalleryData.galleryId}`, { cookie: newBrowserCookie }
         )).response.status, 200);
+        assert.equal((await jsonRequest(galleryClaimUrl, {
+            method: "POST", body: claimData, cookie
+        })).response.status, 403);
+        assert.equal((await jsonRequest(recoveryUrl, {
+            method: "POST", cookie: guestGalleryCookie
+        })).response.status, 204);
         assert.equal((await jsonRequest(
             `${baseUrl}/deliveries/${guestGalleryData.galleryId}`,
-            { method: "DELETE", cookie }
+            { method: "DELETE", cookie: newBrowserCookie }
         )).response.status, 200);
 
         const form = new FormData();

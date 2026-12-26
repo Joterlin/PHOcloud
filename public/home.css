@@ -180,6 +180,7 @@ button, input { font: inherit; }
 .quick-result-link input { min-width: 0; padding: 8px 10px; border: 0; background: var(--white); color: var(--ink); font-size: 12px; }
 .quick-result-link button { min-height: 44px; padding: 0 12px; border: 0; border-left: 1px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; font-size: 12px; font-weight: 700; }
 .quick-result-actions { margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+#quickPrivateLink { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
 
 .gallery-preview { min-width: 0; margin: 0; }
 .gallery-preview-cover {

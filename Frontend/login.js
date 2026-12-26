@@ -17,6 +17,8 @@ const passwordInput = byId("password");
 const confirmPasswordInput = byId("confirmPassword");
 const params = new URLSearchParams(window.location.search);
 const requestedNext = params.get("next") || "";
+const fragment = new URLSearchParams(window.location.hash.slice(1));
+const galleryKeyPattern = /^[A-Za-z0-9_-]{43}$/;
 const oauthError = params.get("oauthError") || "";
 const PENDING_TRANSFER_CLAIM_KEY = "straclase-pending-transfer-claim";
 const PENDING_GALLERY_CLAIM_KEY = "straclase-pending-gallery-claim";
@@ -31,7 +33,8 @@ function pendingClaim(key) {
 }
 const nextClaims = (() => {
     const claims = { transfer: "", gallery: "" };
-    if (!requestedNext.startsWith("/") || requestedNext.startsWith("//")) return claims;
+    if (!requestedNext.startsWith("/") || requestedNext.startsWith("//")
+        || requestedNext.includes("\\")) return claims;
     try {
         const nextUrl = new URL(requestedNext, window.location.origin);
         const transfer = nextUrl.searchParams.get("claimTransfer") || "";
@@ -47,18 +50,45 @@ const nextClaims = (() => {
     } catch {}
     return claims;
 })();
-const savedGalleryClaim = nextClaims.gallery
+const privateGalleryId = fragment.get("claimGallery") || "";
+const privateGalleryKey = fragment.get("claimKey") || "";
+const hasPrivateGalleryLink = validResourceId(privateGalleryId)
+    && galleryKeyPattern.test(privateGalleryKey);
+if (hasPrivateGalleryLink) {
+    try {
+        sessionStorage.setItem(`straclase-gallery-save-${privateGalleryId}`, privateGalleryKey);
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.set("next", `/app?claimGallery=${privateGalleryId}`);
+        cleanUrl.hash = "";
+        history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search);
+    } catch {}
+}
+const savedGalleryClaim = (hasPrivateGalleryLink ? privateGalleryId : "")
+    || nextClaims.gallery
     || pendingClaim(PENDING_GALLERY_CLAIM_KEY);
 const savedTransferClaim = nextClaims.transfer
     || pendingClaim(PENDING_TRANSFER_CLAIM_KEY);
-const redirectTarget = requestedNext.startsWith("/")
-    && !requestedNext.startsWith("//")
-    ? requestedNext
-    : savedGalleryClaim
-        ? `/app?claimGallery=${encodeURIComponent(savedGalleryClaim)}`
+const safeRequestedNext = requestedNext.startsWith("/") && !requestedNext.startsWith("//")
+    && !requestedNext.includes("\\") ? requestedNext : "";
+const workspaceTarget = savedGalleryClaim
+    ? `/app?claimGallery=${encodeURIComponent(savedGalleryClaim)}`
+    : safeRequestedNext
+        ? safeRequestedNext
         : savedTransferClaim
             ? `/app?claimTransfer=${encodeURIComponent(savedTransferClaim)}`
-        : "/app";
+            : "/app";
+const redirectTarget = hasPrivateGalleryLink
+    ? `${workspaceTarget}#${new URLSearchParams({ claimKey: privateGalleryKey })}`
+    : workspaceTarget;
+
+function galleryClaimFormData() {
+    if (!savedGalleryClaim) return {};
+    let key = hasPrivateGalleryLink ? privateGalleryKey : "";
+    if (!key) {
+        try { key = sessionStorage.getItem(`straclase-gallery-save-${savedGalleryClaim}`) || ""; } catch {}
+    }
+    return galleryKeyPattern.test(key) ? { claimGallery: savedGalleryClaim, claimKey: key } : {};
+}
 
 let setupRequired = false;
 let googleAuthEnabled = false;
@@ -260,7 +290,8 @@ authForm.addEventListener("submit", async (event) => {
                 displayName: byId("displayName").value.trim(),
                 email: emailInput.value.trim(),
                 password: passwordInput.value,
-                acceptTerms: byId("acceptTerms").checked
+                acceptTerms: byId("acceptTerms").checked,
+                ...galleryClaimFormData()
             });
             showSuccess(data.message, data.devLink);
             authForm.reset();
@@ -269,7 +300,10 @@ authForm.addEventListener("submit", async (event) => {
         if (mode === "forgot" || mode === "resend") {
             const data = await request(
                 mode === "forgot" ? "/auth/forgot-password" : "/auth/resend-verification",
-                { email: emailInput.value.trim() }
+                {
+                    email: emailInput.value.trim(),
+                    ...(mode === "resend" ? galleryClaimFormData() : {})
+                }
             );
             showSuccess(data.message, data.devLink);
             return;
@@ -300,10 +334,10 @@ async function initialize() {
     try {
         const response = await fetch("/auth/status");
         const status = await response.json();
-        if (status.authenticated) return window.location.replace(redirectTarget);
+        if (status.authenticated && mode !== "verify") return window.location.replace(redirectTarget);
         setupRequired = status.setupRequired;
         googleAuthEnabled = status.googleAuthEnabled === true;
-        googleAuthButton.href = `/auth/google?next=${encodeURIComponent(redirectTarget)}`;
+        googleAuthButton.href = `/auth/google?next=${encodeURIComponent(workspaceTarget)}`;
         if (setupRequired) mode = "setup";
         configureMode(mode);
         if (oauthError) showError(oauthError);

@@ -166,7 +166,8 @@ function createDeliveryStore({ databasePath, uploadsDirectory }) {
         ["published_at", "ALTER TABLE deliveries ADD COLUMN published_at TEXT"],
         ["last_sent_at", "ALTER TABLE deliveries ADD COLUMN last_sent_at TEXT"],
         ["updated_at", "ALTER TABLE deliveries ADD COLUMN updated_at TEXT"],
-        ["gallery_design", "ALTER TABLE deliveries ADD COLUMN gallery_design TEXT"]
+        ["gallery_design", "ALTER TABLE deliveries ADD COLUMN gallery_design TEXT"],
+        ["guest_claim_hash", "ALTER TABLE deliveries ADD COLUMN guest_claim_hash TEXT"]
     ];
 
     for (const [column, statement] of migrations) {
@@ -631,8 +632,8 @@ function createDeliveryStore({ databasePath, uploadsDirectory }) {
             facebook_url, tiktok_url, social_links, gallery_style, cover_filename,
             cover_style, cover_position_x, cover_position_y, logo_scale,
             logo_position_x, logo_position_y, client_email,
-            status, published_at, last_sent_at, updated_at, gallery_design
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            status, published_at, last_sent_at, updated_at, gallery_design, guest_claim_hash
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const insertLegacyDelivery = database.prepare(`
         INSERT OR IGNORE INTO deliveries (id, client_name, created_at, photo_count)
@@ -664,6 +665,20 @@ function createDeliveryStore({ databasePath, uploadsDirectory }) {
         INNER JOIN users u ON u.id = d.owner_id
         WHERE u.is_guest = 1 AND d.expires_at IS NOT NULL AND d.expires_at <= ?
     `);
+    const selectGuestDeliveryToRecover = database.prepare(`
+        SELECT id, client_name AS clientName, photo_count AS photoCount
+        FROM deliveries
+        WHERE owner_id = ? AND expires_at > ?
+        ORDER BY created_at DESC LIMIT 1
+    `);
+    const setGuestDeliveryClaimHash = database.prepare(`
+        UPDATE deliveries SET guest_claim_hash = ?
+        WHERE id = ? AND owner_id = ? AND guest_claim_hash IS NULL
+    `);
+    const selectGuestDeliveryClaim = database.prepare(`
+        SELECT id, owner_id AS ownerId, expires_at AS expiresAt
+        FROM deliveries WHERE id = ? AND guest_claim_hash = ?
+    `);
     const updateDeliveryStatement = database.prepare(`
         UPDATE deliveries
         SET client_name = ?, message = ?, expires_at = ?,
@@ -686,7 +701,7 @@ function createDeliveryStore({ databasePath, uploadsDirectory }) {
         "DELETE FROM deliveries WHERE id = ? AND owner_id = ?"
     );
     const updateDeliveryOwner = database.prepare(
-        "UPDATE deliveries SET owner_id = ?, updated_at = ? WHERE id = ? AND owner_id = ?"
+        "UPDATE deliveries SET owner_id = ?, updated_at = ?, guest_claim_hash = NULL WHERE id = ? AND owner_id = ?"
     );
     const removeAllDeliveries = database.prepare(
         "DELETE FROM deliveries WHERE owner_id = ?"
@@ -1608,6 +1623,15 @@ function createDeliveryStore({ databasePath, uploadsDirectory }) {
         listExpiredGuestDeliveries: (nowIso) => (
             selectExpiredGuestDeliveries.all(nowIso)
         ),
+        recoverGuestDelivery(ownerId, nowIso, claimHashForId) {
+            const delivery = selectGuestDeliveryToRecover.get(ownerId, nowIso);
+            if (!delivery) return null;
+            setGuestDeliveryClaimHash.run(claimHashForId(delivery.id), delivery.id, ownerId);
+            return delivery;
+        },
+        getGuestDeliveryClaim: (id, tokenHash) => (
+            selectGuestDeliveryClaim.get(id, tokenHash) || null
+        ),
         createDelivery(delivery) {
             insertDelivery.run(
                 delivery.id, delivery.clientName, delivery.createdAt,
@@ -1640,7 +1664,8 @@ function createDeliveryStore({ databasePath, uploadsDirectory }) {
                 delivery.publishedAt || null,
                 delivery.lastSentAt || null,
                 delivery.updatedAt || delivery.createdAt,
-                serializeGalleryDesign(delivery)
+                serializeGalleryDesign(delivery),
+                delivery.guestClaimHash || null
             );
         },
         claimGuestDelivery({ id, guestOwnerId, newOwnerId, galleryLimit, updatedAt }) {

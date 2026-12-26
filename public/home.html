@@ -26,7 +26,7 @@
     <link rel="icon" href="/assets/straclase-favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/assets/straclase-icon-192.png">
     <link rel="manifest" href="/site.webmanifest">
-    <link rel="stylesheet" href="/home.css?v=editorial1">
+    <link rel="stylesheet" href="/home.css?v=save-link1">
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
@@ -104,6 +104,8 @@
                         <a id="quickOpenGallery" class="button button-dark" target="_blank" rel="noopener">Ver galería</a>
                         <a id="quickSaveGallery" class="button button-outline" href="/login?mode=register">Guardar en mi espacio</a>
                     </div>
+                    <button id="quickCopySaveLink" class="quick-clear" type="button" hidden>Copiar enlace privado para guardar</button>
+                    <input id="quickPrivateLink" aria-label="Enlace privado para guardar la galería" readonly hidden>
                 </div>
             </section>
 
@@ -125,6 +127,6 @@
         <nav aria-label="Información legal"><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a></nav>
     </footer>
     <script src="/analytics.js?v=compact2"></script>
-    <script src="/home.js?v=editorial1"></script>
+    <script src="/home.js?v=save-link1"></script>
 </body>
 </html>

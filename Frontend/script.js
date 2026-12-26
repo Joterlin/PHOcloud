@@ -3264,15 +3264,43 @@ async function handleRequestedGalleryClaim() {
     const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (!validId.test(galleryId)) return;
 
-    const data = await readResponse(await fetch(
-        `/galleries/${encodeURIComponent(galleryId)}/claim`,
-        { method: "POST" }
-    ));
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    const storageKey = `straclase-gallery-save-${galleryId}`;
+    let claimKey = fragment.get("claimKey") || "";
+    if (!claimKey) {
+        try { claimKey = sessionStorage.getItem(storageKey) || ""; } catch {}
+    }
+    if (fragment.has("claimKey")) {
+        try { sessionStorage.setItem(storageKey, claimKey); } catch {}
+        fragment.delete("claimKey");
+        url.hash = fragment.toString();
+        window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    }
+    const removePendingClaim = () => {
+        try {
+            if (localStorage.getItem("straclase-pending-gallery-claim") === galleryId) {
+                localStorage.removeItem("straclase-pending-gallery-claim");
+            }
+            sessionStorage.removeItem(storageKey);
+        } catch {}
+        url.searchParams.delete("claimGallery");
+        window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    };
+    let data;
     try {
-        localStorage.removeItem("straclase-pending-gallery-claim");
-    } catch {}
-    url.searchParams.delete("claimGallery");
-    window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+        data = await readResponse(await fetch(`/galleries/${encodeURIComponent(galleryId)}/claim`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ claimKey })
+        }));
+    } catch (error) {
+        if (["GUEST_GALLERY_SAVE_LINK_REQUIRED", "GUEST_GALLERY_NOT_OWNED", "GALLERY_EXPIRED"].includes(error.code)) {
+            removePendingClaim();
+        }
+        showError(error.message);
+        return;
+    }
+    removePendingClaim();
     await Promise.all([loadDeliveries(), loadAccount()]);
     showWorkspaceView("galleries", false);
     await window.straclaseAnalytics?.capture("guest_gallery_claimed");
