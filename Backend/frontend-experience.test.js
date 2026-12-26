@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const { photoWidths } = require("../public/photo-layout");
 
 const root = path.resolve(__dirname, "..");
 const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), "utf8");
@@ -50,8 +51,24 @@ test("la personalización muestra una galería viva y no expone el valor mágico
     assert.match(html, /id="upgradeGalleryDuration"/);
     assert.match(script, /\{ plan: "professional" \}/);
     assert.match(script, /function expiryChoiceForDate\(value\)/);
-    assert.match(css, /\.edit-live-photo img\{width:100%;height:auto;[^}]*object-fit:contain/);
-    assert.match(css, /data-gallery-style=grid[^}]+[\s\S]*?\.edit-live-photo img\{width:100%;height:100%;object-fit:cover/);
+    assert.match(css, /\.edit-live-photo img\s*\{[^}]*height:\s*auto;[^}]*object-fit:\s*contain/);
+    assert.match(css, /data-gallery-style=grid[^}]+[\s\S]*?var\(--photo-layout-width/);
+});
+
+test("las filas distribuyen retratos y panorámicas con su proporción y orden originales", () => {
+    const widths = photoWidths([1.5, 2 / 3, 2 / 3, 1.5, 3], 800, 12, 220);
+    assert.equal(widths.length, 5);
+    assert.ok(widths[0] > widths[1]);
+    assert.ok(Math.abs(widths[0] / 1.5 - widths[1] / (2 / 3)) < 0.01);
+    assert.ok(Math.abs(widths[1] - widths[2]) < 0.01);
+    assert.ok(Math.abs(widths[0] + widths[1] + widths[2] + widths[3] + 36 - 800) < 1);
+    assert.ok(widths[4] > 655 && widths[4] <= 660);
+    assert.ok(photoWidths([5], 320, 8, 120)[0] <= 320);
+    assert.deepEqual(photoWidths([], 800, 12, 220), []);
+
+    const css = read("public/gallery.css");
+    assert.match(css, /\.photo-card img, \.photo-card video \{[^}]*height: auto;[^}]*object-fit: contain/);
+    assert.doesNotMatch(css, /\.photo-card (?:img|video)[^{}]*\{[^}]*object-fit: cover/);
 });
 
 test("la marca pública de las galerías no usa una placa", () => {

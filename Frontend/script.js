@@ -1982,6 +1982,8 @@ function updateProfileBrandPreview() {
         : "Buena legibilidad: esta combinación mantiene visibles los textos y botones.";
 }
 
+let editLivePhotoLayout;
+
 function renderEditLivePhotos(force = false) {
     const container = byId("editLivePhotoGrid");
     if (!currentEditDelivery || !container) return;
@@ -2015,6 +2017,8 @@ function renderEditLivePhotos(force = false) {
         }
         container.appendChild(item);
     }
+    editLivePhotoLayout ??= window.straclasePhotoLayout.observe(container);
+    editLivePhotoLayout.refresh();
 }
 
 function updateEditGalleryPreview() {
@@ -2045,6 +2049,7 @@ function updateEditGalleryPreview() {
     preview.dataset.galleryStyle = document.querySelector(
         'input[name="editGalleryStyle"]:checked'
     )?.value || "masonry";
+    editLivePhotoLayout?.refresh();
     preview.dataset.coverStyle = byId("editCoverStyle").value;
     byId("editCoverPreview").dataset.style = byId("editCoverStyle").value;
     byId("editCoverPreviewTitle").textContent = byId("editClientName").value

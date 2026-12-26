@@ -67,6 +67,7 @@ let favoritesOnly = false;
 let selection = { selectionLimit: 0, status: "open" };
 let selectionComments = new Map();
 let responsiveBrandData = null;
+let photoLayouts = [];
 const galleryMobileMedia = window.matchMedia("(max-width: 760px)");
 
 function rgbFromHex(hex) {
@@ -156,6 +157,7 @@ function applyResponsiveGalleryLayout() {
     const hasCover = Boolean(data.coverFilename && coverStyle !== "none");
 
     document.body.dataset.galleryStyle = galleryStyle || "masonry";
+    for (const layout of photoLayouts) layout.refresh();
     document.body.dataset.coverStyle = coverStyle || "immersive";
     document.body.dataset.hasCover = String(hasCover);
     document.documentElement.style.setProperty("--cover-x", `${coverX ?? 50}%`);
@@ -177,6 +179,7 @@ function applyGalleryView(view) {
         ? view
         : "standard";
     document.body.dataset.galleryView = selected;
+    for (const layout of photoLayouts) layout.refresh();
     for (const button of galleryViewButtons) {
         const active = button.dataset.galleryView === selected;
         button.classList.toggle("active", active);
@@ -427,6 +430,8 @@ function formatDate(value) {
 }
 
 function renderGallery() {
+    for (const layout of photoLayouts) layout.disconnect();
+    photoLayouts = [];
     gallery.replaceChildren();
     const files = visibleImages();
     emptySelection.hidden = !(favoritesOnly && files.length === 0);
@@ -435,6 +440,7 @@ function renderGallery() {
     const mediaSections = options.mediaSections || {};
     if (!sections.length) {
         files.forEach((filename, index) => gallery.appendChild(createPhotoCard(filename, index)));
+        photoLayouts.push(window.straclasePhotoLayout.observe(gallery));
         return;
     }
 
@@ -457,6 +463,7 @@ function renderGallery() {
         }
         section.append(title, grid);
         gallery.appendChild(section);
+        photoLayouts.push(window.straclasePhotoLayout.observe(grid));
     }
 }
 
