@@ -58,6 +58,7 @@ const galleryViewButtons = Array.from(
 );
 
 const folderId = window.location.pathname.split("/").filter(Boolean).pop();
+const isExampleGallery = /^\/galeria-ejemplo\/?$/.test(window.location.pathname);
 let images = [];
 let favorites = new Set();
 let options = {};
@@ -182,7 +183,7 @@ function applyGalleryView(view) {
         button.setAttribute("aria-pressed", String(active));
     }
     try {
-        localStorage.setItem("straclase-gallery-view", selected);
+        if (!isExampleGallery) localStorage.setItem("straclase-gallery-view", selected);
     } catch {}
 }
 
@@ -190,7 +191,7 @@ for (const button of galleryViewButtons) {
     button.addEventListener("click", () => applyGalleryView(button.dataset.galleryView));
 }
 try {
-    applyGalleryView(localStorage.getItem("straclase-gallery-view") || "standard");
+    applyGalleryView(isExampleGallery ? "standard" : localStorage.getItem("straclase-gallery-view") || "standard");
 } catch {
     applyGalleryView("standard");
 }
@@ -204,6 +205,7 @@ function imageUrl(filename) {
 }
 
 function previewUrl(filename) {
+    if (isExampleGallery) return `/assets/${encodeURIComponent(filename)}`;
     return galleryUrl(`/previews/${encodeURIComponent(filename)}`);
 }
 
@@ -227,7 +229,7 @@ async function loadGallery() {
     hideStates();
 
     try {
-        const response = await fetch(galleryUrl());
+        const response = await fetch(isExampleGallery ? "/gallery/ejemplo" : galleryUrl());
         const data = await response.json();
 
         if (response.status === 401 && data.requiresPassword) {

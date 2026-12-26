@@ -26,7 +26,7 @@
     <link rel="icon" href="/assets/straclase-favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/assets/straclase-icon-192.png">
     <link rel="manifest" href="/site.webmanifest">
-    <link rel="stylesheet" href="/home.css?v=example-rotation1">
+    <link rel="stylesheet" href="/home.css?v=gallery-demo1">
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
@@ -109,17 +109,42 @@
             </section>
 
             <figure class="gallery-preview">
-                <div class="gallery-preview-cover">
-                    <img id="quickExampleImage" src="/assets/straclase-costa.jpg" alt="" width="1536" height="1024" fetchpriority="high">
-                    <img id="quickExampleOverlay" class="gallery-preview-overlay" alt="" aria-hidden="true">
-                    <div class="gallery-preview-caption">
-                        <span id="quickExampleLabel">Galería de ejemplo</span>
-                        <strong id="quickExampleTitle">Luz de costa</strong>
+                <div id="quickExampleStage" class="gallery-preview-stage" data-demo-step="cover">
+                    <div class="gallery-preview-track">
+                        <div class="gallery-preview-cover">
+                            <img id="quickExampleImage" src="/assets/straclase-costa.jpg" alt="" width="1536" height="1024" fetchpriority="high">
+                            <div class="gallery-preview-caption">
+                                <span id="quickExampleLabel">Galería de ejemplo</span>
+                                <strong id="quickExampleTitle">Luz de costa</strong>
+                            </div>
+                        </div>
+                        <div class="gallery-preview-collection" aria-hidden="true">
+                            <div class="gallery-preview-collection-heading">
+                                <strong>Fotografías</strong>
+                                <span>4 fotos</span>
+                            </div>
+                            <div class="gallery-preview-grid">
+                                <img src="/assets/straclase-costa.jpg" alt="" width="1536" height="1024">
+                                <img src="/assets/straclase-costa-retrato.jpg" alt="" width="800" height="1200" fetchpriority="low">
+                                <img src="/assets/straclase-costa-orilla.jpg" alt="" width="800" height="1200" fetchpriority="low">
+                                <img src="/assets/straclase-costa-acantilado.jpg" alt="" width="1200" height="800" fetchpriority="low">
+                            </div>
+                            <span class="gallery-preview-credit">Galería creada con Straclase</span>
+                        </div>
+                    </div>
+                    <div class="gallery-preview-viewer" aria-hidden="true">
+                        <span>2 / 4</span>
+                        <img src="/assets/straclase-costa-retrato.jpg" alt="" width="800" height="1200" fetchpriority="low">
                     </div>
                 </div>
-                <figcaption>
-                    <span>Vista previa de portada</span>
-                    <button id="quickExamplePause" class="gallery-preview-pause" type="button" hidden>Pausar</button>
+                <figcaption id="quickExampleCaption">
+                    <div id="quickExampleControls" class="gallery-preview-controls" role="group" aria-label="Recorrido por la galería de ejemplo" hidden>
+                        <button type="button" data-demo-target="cover" aria-pressed="true">Portada</button>
+                        <button type="button" data-demo-target="photos" aria-pressed="false">Fotos</button>
+                        <button type="button" data-demo-target="viewer" aria-pressed="false">Visor</button>
+                        <button id="quickExamplePause" class="gallery-preview-pause" type="button" hidden>Pausar</button>
+                    </div>
+                    <a class="gallery-preview-link" href="/galeria-ejemplo">Abrir galería de ejemplo</a>
                 </figcaption>
             </figure>
         </div>
@@ -130,6 +155,6 @@
         <nav aria-label="Información legal"><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a></nav>
     </footer>
     <script src="/analytics.js?v=compact2"></script>
-    <script src="/home.js?v=example-rotation1"></script>
+    <script src="/home.js?v=gallery-demo1"></script>
 </body>
 </html>

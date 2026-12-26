@@ -2,7 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { setImmediate: finishTasks } = require("node:timers/promises");
 const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
@@ -107,12 +106,14 @@ test("Straclase se presenta y funciona únicamente como plataforma de galerías"
     assert.match(read("public/gallery.js"), /straclase-gallery-view/);
 });
 
-function runHomePreview(t, { reduceMotion = false, decodeImage = async () => {} } = {}) {
+function runHomePreview(t, { reduceMotion = false } = {}) {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const makeElement = () => Object.assign(new EventTarget(), {
         value: "",
+        dataset: {},
         getAttribute(name) { return this[name]; },
-        classList: new Set(),
+        setAttribute(name, value) { this[name] = value; },
+        classList: { toggle() {} },
         replaceChildren() {},
         appendChild() {},
         focus() {}
@@ -129,88 +130,88 @@ function runHomePreview(t, { reduceMotion = false, decodeImage = async () => {} 
     const get = (name) => document.getElementById(`quick${name}`);
     const motion = Object.assign(new EventTarget(), { matches: reduceMotion });
     const image = get("ExampleImage");
-    const overlay = get("ExampleOverlay");
-    overlay.classList.remove = overlay.classList.delete;
+    const stage = get("ExampleStage");
+    const steps = ["cover", "photos", "viewer"].map((demoTarget) => {
+        const button = makeElement();
+        button.dataset.demoTarget = demoTarget;
+        return button;
+    });
+    let updateVisibility;
+    get("ExampleControls").querySelectorAll = () => steps;
+    stage.dataset.demoStep = "cover";
     image.src = "/assets/straclase-costa.jpg";
     get("GalleryResult").hidden = true;
     vm.runInNewContext(read("public/home.js"), {
         document, setTimeout, clearTimeout,
-        window: { matchMedia: () => motion },
+        window: {
+            matchMedia: () => motion,
+            IntersectionObserver: class {
+                constructor(onChange) { updateVisibility = onChange; }
+                observe() {}
+            }
+        },
         URL: { createObjectURL: () => "blob:cover", revokeObjectURL() {} },
-        fetch: async () => ({ status: 204, ok: false }),
-        Image: class { decode() { return decodeImage(this.src); } }
+        fetch: async () => ({ status: 204, ok: false })
     });
-    return { get, image, overlay, document, motion };
+    return { get, image, stage, steps, document, motion, updateVisibility };
 }
 
-test("la portada rota entre tres fotos y puede pausarse", async (t) => {
-    const { get, image, overlay, document } = runHomePreview(t);
+test("la demo recorre portada, fotos y visor cuando es visible", (t) => {
+    const { get, stage, steps, document, updateVisibility } = runHomePreview(t);
     const pause = get("ExamplePause");
     assert.equal(pause.hidden, false);
+    t.mock.timers.tick(10000);
+    assert.equal(stage.dataset.demoStep, "cover");
 
-    for (const [asset, title] of [
-        ["estudio", "Luz de estudio"], ["valle", "Alba en el valle"], ["costa", "Luz de costa"]
-    ]) {
-        assert.ok(fs.statSync(path.join(root, `public/assets/straclase-${asset}.jpg`)).size > 0);
-        t.mock.timers.tick(6000);
-        await finishTasks();
-        assert.ok(overlay.classList.has("is-visible"));
-        assert.notEqual(image.src, overlay.src);
-        t.mock.timers.tick(800);
-        assert.equal(image.src, `/assets/straclase-${asset}.jpg`);
-        assert.equal(get("ExampleTitle").textContent, title);
-        assert.ok(!overlay.classList.has("is-visible"));
+    updateVisibility([{ intersectionRatio: 1 }]);
+    for (const step of ["photos", "viewer", "cover"]) {
+        t.mock.timers.tick(4600);
+        assert.equal(stage.dataset.demoStep, step);
+        assert.equal(steps.find((button) => button.dataset.demoTarget === step)["aria-pressed"], "true");
     }
 
     pause.dispatchEvent(new Event("click"));
     assert.equal(pause.textContent, "Reanudar");
     t.mock.timers.tick(14000);
-    assert.equal(image.src, "/assets/straclase-costa.jpg");
+    assert.equal(stage.dataset.demoStep, "cover");
     pause.dispatchEvent(new Event("click"));
     document.hidden = true;
     document.dispatchEvent(new Event("visibilitychange"));
     t.mock.timers.tick(14000);
-    assert.ok(!overlay.classList.has("is-visible"));
+    assert.equal(stage.dataset.demoStep, "cover");
     document.hidden = false;
     document.dispatchEvent(new Event("visibilitychange"));
-    t.mock.timers.tick(6000);
-    await finishTasks();
-    t.mock.timers.tick(800);
-    assert.equal(image.src, "/assets/straclase-estudio.jpg");
+    t.mock.timers.tick(4600);
+    assert.equal(stage.dataset.demoStep, "photos");
 });
 
-test("la rotación respeta movimiento reducido y nunca reemplaza una foto elegida", async (t) => {
-    let finishDecoding;
-    const { get, image, overlay, motion } = runHomePreview(t, {
-        reduceMotion: true,
-        decodeImage: () => new Promise((resolve) => { finishDecoding = resolve; })
-    });
+test("la demo permite recorrerla sin animación y se oculta al elegir una foto", (t) => {
+    const { get, image, stage, steps, motion, updateVisibility } = runHomePreview(t, { reduceMotion: true });
+    updateVisibility([{ intersectionRatio: 1 }]);
     assert.ok(get("ExamplePause").hidden);
     t.mock.timers.tick(14000);
-    assert.equal(finishDecoding, undefined);
+    assert.equal(stage.dataset.demoStep, "cover");
+    steps[2].dispatchEvent(new Event("click"));
+    assert.equal(stage.dataset.demoStep, "viewer");
 
     motion.matches = false;
     motion.dispatchEvent(new Event("change"));
-    t.mock.timers.tick(6000);
+    assert.equal(get("ExamplePause").textContent, "Reanudar");
     const input = get("GalleryFiles");
     input.files = [{ name: "retrato.jpg", size: 1024 }];
     input.dispatchEvent(new Event("change"));
-    finishDecoding();
-    await finishTasks();
     t.mock.timers.tick(14000);
     assert.equal(image.src, "blob:cover");
     assert.equal(get("ExampleLabel").textContent, "Tu galería");
-    assert.ok(get("ExamplePause").hidden);
-    assert.ok(!overlay.classList.has("is-visible"));
+    assert.ok(get("ExampleCaption").hidden);
+    assert.equal(stage.dataset.demoStep, "cover");
 
     get("ClearFiles").dispatchEvent(new Event("click"));
     assert.equal(image.src, "/assets/straclase-costa.jpg");
-    assert.equal(get("ExamplePause").hidden, false);
-    t.mock.timers.tick(6000);
-    finishDecoding();
-    await finishTasks();
-    t.mock.timers.tick(800);
-    assert.equal(image.src, "/assets/straclase-estudio.jpg");
+    assert.equal(get("ExampleCaption").hidden, false);
+    get("ExamplePause").dispatchEvent(new Event("click"));
+    t.mock.timers.tick(4600);
+    assert.equal(stage.dataset.demoStep, "photos");
 });
 
 test("el registro y el acceso usan únicamente el correo electrónico", () => {

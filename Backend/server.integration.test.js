@@ -86,6 +86,23 @@ test("recorrido de registro, permisos de visualización y envío", async () => {
             `<loc>${baseUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\/<\\/loc>`
         ));
 
+        const examplePage = await fetch(`${baseUrl}/galeria-ejemplo`);
+        assert.equal(examplePage.status, 200);
+        assert.match(examplePage.headers.get("x-robots-tag"), /noindex/);
+        assert.match(await examplePage.text(), /id="lightbox"/);
+        const { response: exampleResponse, data: example } = await jsonRequest(`${baseUrl}/gallery/ejemplo`);
+        assert.equal(exampleResponse.status, 200);
+        assert.equal(example.files.length, 4);
+        assert.equal(example.coverFilename, example.files[0]);
+        assert.ok(!example.favoritesEnabled && !example.allowOriginalDownload);
+        const demoHome = await (await fetch(baseUrl)).text();
+        for (const filename of example.files) {
+            assert.ok(demoHome.includes(`/assets/${filename}`));
+            const photo = await fetch(`${baseUrl}/assets/${filename}`, { method: "HEAD" });
+            assert.equal(photo.status, 200);
+            assert.match(photo.headers.get("content-type"), /image\/jpeg/);
+        }
+
         const registration = {
             displayName: "Estudio Beta",
             email: "estudio@example.com",

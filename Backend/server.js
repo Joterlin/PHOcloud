@@ -2609,6 +2609,30 @@ app.get("/", (req, res) => {
     res.sendFile(path.join(publicDirectory, "home.html"));
 });
 
+app.get("/galeria-ejemplo", (req, res) => {
+    res.set("X-Robots-Tag", "noindex, nofollow");
+    res.sendFile(path.join(publicDirectory, "gallery.html"));
+});
+
+app.get("/gallery/ejemplo", (req, res) => {
+    res.json({
+        clientName: "Luz de costa",
+        brandName: "Straclase",
+        coverFilename: "straclase-costa.jpg",
+        coverStyle: "immersive",
+        galleryStyle: "grid",
+        backgroundColor: "#fffdf8",
+        textColor: "#23261f",
+        accentColor: "#444e3a",
+        files: [
+            "straclase-costa.jpg",
+            "straclase-costa-retrato.jpg",
+            "straclase-costa-orilla.jpg",
+            "straclase-costa-acantilado.jpg"
+        ]
+    });
+});
+
 app.get(["/enviar", "/send"], (req, res) => res.redirect(301, "/"));
 
 app.get("/guest-gallery-capabilities", (req, res) => {
