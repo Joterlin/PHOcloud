@@ -1,8 +1,8 @@
 const byId = (id) => document.getElementById(id);
 const authForm = byId("authForm");
 const switchAuthMode = byId("switchAuthMode");
-const signupPlans = byId("signupPlans");
-const authPanel = byId("authPanel");
+const switchAuthPrompt = byId("switchAuthPrompt");
+const switchAuthHint = byId("switchAuthHint");
 const authTitle = byId("authTitle");
 const authIntro = byId("authIntro");
 const authButton = byId("authButton");
@@ -80,13 +80,9 @@ const workspaceTarget = savedGalleryClaim
         : savedTransferClaim
             ? `/app?claimTransfer=${encodeURIComponent(savedTransferClaim)}`
             : "/app";
-const paidPlans = ["professional", "studio"];
-let signupPlan = paidPlans.includes(params.get("signupPlan")) ? params.get("signupPlan") : "free";
-let signupOffers = {};
-
-function nextWorkspace({ includePrivateKey = true, includePlan = false } = {}) {
+function nextWorkspace({ includePrivateKey = true } = {}) {
     const url = new URL(workspaceTarget, window.location.origin);
-    if (includePlan && paidPlans.includes(signupPlan)) url.searchParams.set("signupPlan", signupPlan);
+    url.searchParams.delete("signupPlan");
     if (includePrivateKey && hasPrivateGalleryLink) {
         const values = new URLSearchParams(url.hash.slice(1));
         values.set("claimKey", privateGalleryKey);
@@ -114,7 +110,7 @@ function recoverOAuthGallery() {
 
 let setupRequired = false;
 let googleAuthEnabled = false;
-let mode = params.get("mode") === "register" ? "plans" : (params.get("mode") || "login");
+let mode = params.get("mode") || "login";
 const accountToken = params.get("token") || "";
 let backTargetMode = "login";
 let backEmail = "";
@@ -169,18 +165,18 @@ function showSuccess(message, link = null) {
 function configureMode(nextMode, { focus = false } = {}) {
     mode = nextMode;
     clearNotices();
-    backTargetMode = mode === "forgot" ? "password" : "login";
+    backTargetMode = "login";
     backEmail = "";
     backButton.textContent = "Volver al acceso";
-    signupPlans.hidden = mode !== "plans";
-    authPanel.hidden = mode === "plans";
-    switchAuthMode.hidden = setupRequired || mode === "verify" || mode === "reset";
-    const showLoginLink = ["plans", "register"].includes(mode);
+    switchAuthPrompt.hidden = setupRequired || !["login", "register"].includes(mode);
+    const showLoginLink = mode === "register";
+    switchAuthHint.textContent = showLoginLink ? "¿Ya tienes cuenta?" : "¿No tienes cuenta?";
     switchAuthMode.textContent = showLoginLink ? "Iniciar sesión" : "Crear cuenta";
     const switchUrl = new URL(window.location.href);
     switchUrl.searchParams.delete("token");
     switchUrl.searchParams.delete("signupPlan");
     switchUrl.searchParams.delete("oauthError");
+    if (savedGalleryClaim) switchUrl.searchParams.set("next", `/app?claimGallery=${savedGalleryClaim}`);
     if (showLoginLink) switchUrl.searchParams.delete("mode");
     else switchUrl.searchParams.set("mode", "register");
     switchAuthMode.href = switchUrl.pathname + switchUrl.search + switchUrl.hash;
@@ -188,35 +184,25 @@ function configureMode(nextMode, { focus = false } = {}) {
         || !["login", "register"].includes(mode)
         || setupRequired;
     googleAuthButton.href = `/auth/google?next=${encodeURIComponent(nextWorkspace({
-        includePrivateKey: false, includePlan: mode === "register"
+        includePrivateKey: false
     }))}`;
     byId("googleLegal").hidden = mode !== "register";
-    byId("changeSignupPlan").hidden = mode !== "register";
     backButton.hidden = ["login", "register", "setup", "verify"].includes(mode);
-    if (mode === "password") backButton.textContent = "Cambiar correo";
-    if (mode === "forgot") backButton.textContent = "Volver a la contraseña";
     byId("termsText").hidden = mode !== "register";
     byId("acceptTerms").disabled = mode !== "register";
     byId("acceptTerms").required = mode === "register";
     setGroup("displayNameGroup", mode === "register");
     setGroup("emailGroup", ["login", "register", "setup", "forgot", "resend"].includes(mode));
-    setGroup("passwordGroup", ["password", "register", "setup", "reset"].includes(mode));
+    setGroup("passwordGroup", ["login", "register", "setup", "reset"].includes(mode));
     setGroup("confirmPasswordGroup", ["register", "setup", "reset"].includes(mode));
-    byId("forgotButton").hidden = mode !== "password";
-    passwordInput.autocomplete = mode === "password" ? "current-password" : "new-password";
-    if (mode === "password") passwordInput.removeAttribute("minlength");
+    byId("forgotButton").hidden = mode !== "login";
+    passwordInput.autocomplete = mode === "login" ? "current-password" : "new-password";
+    if (mode === "login") passwordInput.removeAttribute("minlength");
     else passwordInput.minLength = 10;
 
-    if (mode === "plans") {
-        if (focus) byId("signupPlansTitle").focus();
-        return;
-    }
-
     const content = {
-        login: ["Inicia sesión", "", "Continuar con correo"],
-        password: ["Introduce tu contraseña", emailInput.value.trim(), "Entrar"],
-        register: ["Crea tu cuenta", signupPlan === "free" ? "Plan Gratis"
-            : `Plan ${signupOffers[signupPlan]?.name || (signupPlan === "professional" ? "Creador" : "Pro")} · El pago se confirma después.`, "Crear cuenta"],
+        login: ["Iniciar sesión", "", "Iniciar sesión"],
+        register: ["Crear cuenta", "", "Crear cuenta"],
         setup: ["Crea tu cuenta", "", "Crear cuenta"],
         forgot: ["Recupera tu contraseña", "Te enviaremos un enlace.", "Enviar enlace"],
         resend: ["Reenviar verificación", "", "Reenviar"],
@@ -227,7 +213,7 @@ function configureMode(nextMode, { focus = false } = {}) {
     [authTitle.textContent, authIntro.textContent, authButton.textContent] = content;
     authIntro.hidden = !content[1];
     authButton.hidden = mode === "verify";
-    if (focus) (mode === "password" ? passwordInput : authTitle).focus();
+    if (focus) authTitle.focus();
     if (mode === "verify") verifyEmail();
 }
 
@@ -275,7 +261,7 @@ async function verifyEmail() {
             ? "Correo confirmado. Abriendo tu espacio…"
             : data.message);
         if (data.authenticated) {
-            window.setTimeout(() => window.location.replace(nextWorkspace({ includePlan: true })), 600);
+            window.setTimeout(() => window.location.replace(nextWorkspace()), 600);
         } else {
             backButton.hidden = false;
         }
@@ -289,23 +275,18 @@ switchAuthMode.addEventListener("click", (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || authButton.disabled) return;
     event.preventDefault();
     history.pushState({}, "", switchAuthMode.href);
-    signupPlan = "free";
-    configureMode(["plans", "register"].includes(mode) ? "login" : "plans", { focus: true });
+    passwordInput.value = "";
+    confirmPasswordInput.value = "";
+    configureMode(mode === "register" ? "login" : "register", { focus: true });
 });
 window.addEventListener("popstate", () => {
     const destinationMode = new URLSearchParams(location.search).get("mode");
     if (!setupRequired && (!destinationMode || destinationMode === "register")) {
-        configureMode(destinationMode === "register" ? "plans" : "login");
+        passwordInput.value = "";
+        confirmPasswordInput.value = "";
+        configureMode(destinationMode === "register" ? "register" : "login");
     }
 });
-signupPlans.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-signup-plan]");
-    if (!button || button.disabled) return;
-    signupPlan = button.dataset.signupPlan;
-    trackSignupStarted();
-    configureMode("register", { focus: true });
-});
-byId("changeSignupPlan").addEventListener("click", () => configureMode("plans", { focus: true }));
 byId("forgotButton").addEventListener("click", () => configureMode("forgot", { focus: true }));
 googleAuthButton.addEventListener("click", () => {
     if (mode === "register") trackSignupStarted();
@@ -321,20 +302,15 @@ backButton.addEventListener("click", () => {
     }
     const target = backTargetMode;
     const email = backEmail;
-    if (mode === "password") passwordInput.value = "";
     configureMode(target, { focus: true });
     if (email) emailInput.value = email;
 });
 
 authForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (authButton.disabled || signupPlans.hidden === false) return;
+    if (authButton.disabled) return;
     clearNotices();
     if (!authForm.reportValidity()) return;
-    if (mode === "login") {
-        configureMode("password", { focus: true });
-        return;
-    }
     if (["register", "setup", "reset"].includes(mode)
         && passwordInput.value !== confirmPasswordInput.value) {
         showError("Las contraseñas no coinciden");
@@ -344,7 +320,7 @@ authForm.addEventListener("submit", async (event) => {
     const previousText = authButton.textContent;
     authButton.textContent = "Procesando…";
     try {
-        if (mode === "password") {
+        if (mode === "login") {
             const data = await request("/auth/login", {
                 email: emailInput.value.trim(),
                 password: passwordInput.value
@@ -369,7 +345,6 @@ authForm.addEventListener("submit", async (event) => {
                 email: emailInput.value.trim(),
                 password: passwordInput.value,
                 acceptTerms: byId("acceptTerms").checked,
-                signupPlan,
                 ...galleryClaimFormData()
             });
             showSuccess(data.message, data.devLink);
@@ -381,7 +356,7 @@ authForm.addEventListener("submit", async (event) => {
                 mode === "forgot" ? "/auth/forgot-password" : "/auth/resend-verification",
                 {
                     email: emailInput.value.trim(),
-                    ...(mode === "resend" ? { signupPlan, ...galleryClaimFormData() } : {})
+                    ...(mode === "resend" ? galleryClaimFormData() : {})
                 }
             );
             showSuccess(data.message, data.devLink);
@@ -409,40 +384,6 @@ authForm.addEventListener("submit", async (event) => {
     }
 });
 
-function updateSignupPlans(status) {
-    const configuration = status.signupBilling;
-    signupOffers = configuration?.plans || {};
-    for (const [plan, limits] of Object.entries(status.signupLimits || {})) {
-        const galleryLimit = document.querySelector(`[data-gallery-limit="${plan}"]`);
-        const storageLimit = document.querySelector(`[data-storage="${plan}"]`);
-        const days = document.querySelector(`[data-gallery-days="${plan}"]`);
-        if (galleryLimit) galleryLimit.textContent = limits.galleries;
-        if (storageLimit) storageLimit.textContent =
-            `${new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 }).format(limits.storageBytes / (1024 ** 3))} GiB`;
-        if (days) days.textContent = limits.galleryLifetimeDays;
-    }
-
-    let paidPlansAvailable = false;
-    for (const plan of paidPlans) {
-        const offer = signupOffers[plan];
-        const button = document.querySelector(`[data-signup-plan="${plan}"]`);
-        if (offer) {
-            document.querySelector(`[data-price="${plan}"]`).textContent =
-                new Intl.NumberFormat("es-ES", { style: "currency", currency: offer.currency })
-                    .format(offer.monthlyAmount / 100);
-        }
-        const available = configuration?.enabled && configuration.mode === "live" && offer?.available;
-        button.disabled = !available;
-        button.textContent = available ? `Elegir ${offer.name}` : "Vista previa";
-        paidPlansAvailable ||= Boolean(available);
-    }
-    const planStatus = byId("signupPlanStatus");
-    planStatus.textContent = paidPlansAvailable
-        ? "Si eliges un plan de pago, podrás confirmarlo después de crear tu cuenta."
-        : "Puedes registrarte gratis. Los planes de pago se muestran como vista previa.";
-    planStatus.hidden = false;
-}
-
 async function initialize() {
     const initialMode = mode;
     if (initialMode !== "verify") configureMode(initialMode);
@@ -453,12 +394,11 @@ async function initialize() {
         if (status.authenticated && initialMode !== "verify") return window.location.replace(nextWorkspace());
         setupRequired = status.setupRequired;
         googleAuthEnabled = status.googleAuthEnabled === true;
-        updateSignupPlans(status);
         configureMode(setupRequired && initialMode !== "verify" ? "setup" : mode);
         if (oauthError) showError(oauthError);
     } catch {
         if (mode === "verify") configureMode("verify");
-        else if (mode !== "plans") showError("No se pudo consultar tu sesión. Puedes intentar entrar de nuevo.");
+        else showError("No se pudo consultar tu sesión. Puedes intentar entrar de nuevo.");
     } finally {
         authButton.disabled = false;
     }

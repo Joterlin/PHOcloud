@@ -12,73 +12,18 @@
     <link rel="apple-touch-icon" href="/assets/straclase-icon-192.png">
     <link rel="manifest" href="/site.webmanifest">
     <script src="/theme.js"></script>
-    <link rel="stylesheet" href="/login.css?v=plans1">
+    <link rel="stylesheet" href="/login.css?v=simple1">
 </head>
 <body>
     <header class="site-header">
         <a class="wordmark" href="/" aria-label="Straclase, inicio"><img src="/assets/straclase-mark.png" alt=""><span>Straclase</span></a>
-        <nav class="header-actions" aria-label="Cuenta">
-            <a id="switchAuthMode" href="/login?mode=register">Crear cuenta</a>
-            <button id="themeToggle" class="theme-toggle" type="button"></button>
-        </nav>
+        <button id="themeToggle" class="theme-toggle" type="button"></button>
     </header>
     <main class="auth-shell">
-        <section id="signupPlans" class="signup-plans" aria-labelledby="signupPlansTitle" hidden>
-            <h1 id="signupPlansTitle" tabindex="-1">Elige tu plan</h1>
-            <div class="signup-plan-grid">
-                <article class="signup-plan">
-                    <h2>Gratis</h2>
-                    <p class="signup-price"><strong>0 €</strong><span> / mes</span></p>
-                    <ul>
-                        <li><span data-gallery-limit="free">3</span> galerías</li>
-                        <li><span data-storage="free">3 GiB</span> de almacenamiento</li>
-                        <li>Hasta <span data-gallery-days="free">7</span> días por galería</li>
-                    </ul>
-                    <button class="secondary-button" type="button" data-signup-plan="free">Empezar gratis</button>
-                </article>
-                <article class="signup-plan featured">
-                    <h2>Creador</h2>
-                    <p class="signup-price"><strong data-price="professional">4,99 €</strong><span> / mes</span></p>
-                    <ul>
-                        <li><span data-gallery-limit="professional">25</span> galerías</li>
-                        <li><span data-storage="professional">50 GiB</span> de almacenamiento</li>
-                        <li>Sin límite de 7 días</li>
-                    </ul>
-                    <button class="primary-button" type="button" data-signup-plan="professional" disabled>Vista previa</button>
-                </article>
-                <article class="signup-plan">
-                    <h2>Pro</h2>
-                    <p class="signup-price"><strong data-price="studio">9,99 €</strong><span> / mes</span></p>
-                    <ul>
-                        <li><span data-gallery-limit="studio">100</span> galerías</li>
-                        <li><span data-storage="studio">150 GiB</span> de almacenamiento</li>
-                        <li>Sin límite de 7 días</li>
-                    </ul>
-                    <button class="secondary-button" type="button" data-signup-plan="studio" disabled>Vista previa</button>
-                </article>
-            </div>
-            <p class="plan-status" id="signupPlanStatus" hidden></p>
-        </section>
-
-        <section id="authPanel" class="auth-panel" aria-labelledby="authTitle">
+        <section class="auth-panel" aria-labelledby="authTitle">
             <div class="auth-card">
-                <h1 id="authTitle" tabindex="-1">Inicia sesión</h1>
+                <h1 id="authTitle" tabindex="-1">Iniciar sesión</h1>
                 <p class="intro" id="authIntro" hidden></p>
-                <button id="changeSignupPlan" class="text-button" type="button" hidden>Cambiar de plan</button>
-                <div id="googleAuthBlock" class="google-auth" hidden>
-                    <a id="googleAuthButton" class="google-auth-button" href="/auth/google">
-                        <svg aria-hidden="true" viewBox="0 0 24 24">
-                            <path fill="#4285f4" d="M21.6 12.23c0-.71-.06-1.4-.18-2.06H12v3.9h5.38a4.6 4.6 0 0 1-2 3.02v2.53h3.24c1.9-1.75 2.98-4.33 2.98-7.39Z"/>
-                            <path fill="#34a853" d="M12 22c2.7 0 4.98-.9 6.63-2.38l-3.24-2.53c-.9.6-2.05.96-3.39.96-2.61 0-4.82-1.76-5.61-4.13H3.04v2.61A10 10 0 0 0 12 22Z"/>
-                            <path fill="#fbbc05" d="M6.39 13.92A6 6 0 0 1 6.08 12c0-.67.12-1.32.31-1.92V7.47H3.04A10 10 0 0 0 2 12c0 1.61.39 3.14 1.04 4.53l3.35-2.61Z"/>
-                            <path fill="#ea4335" d="M12 5.95c1.47 0 2.78.5 3.82 1.49l2.88-2.88A9.65 9.65 0 0 0 12 2a10 10 0 0 0-8.96 5.47l3.35 2.61C7.18 7.71 9.39 5.95 12 5.95Z"/>
-                        </svg>
-                        <span>Continuar con Google</span>
-                    </a>
-                    <p class="google-legal" id="googleLegal" hidden>Al continuar, aceptas los <a href="/terminos" target="_blank">términos</a> y la <a href="/privacidad" target="_blank">política de privacidad</a>.</p>
-                    <div class="auth-divider"><span>o continúa con tu correo</span></div>
-                </div>
-
                 <form id="authForm" novalidate>
                     <div id="displayNameGroup" hidden>
                         <label for="displayName">Tu nombre</label>
@@ -91,12 +36,9 @@
                             autocapitalize="none" spellcheck="false" required>
                     </div>
 
-                    <div id="passwordGroup" hidden>
-                        <div class="label-row">
-                            <label for="password">Contraseña</label>
-                            <button id="forgotButton" class="text-button" type="button">¿La olvidaste?</button>
-                        </div>
-                        <input id="password" type="password" minlength="10" maxlength="128" autocomplete="current-password" required>
+                    <div id="passwordGroup">
+                        <label for="password">Contraseña</label>
+                        <input id="password" type="password" maxlength="128" autocomplete="current-password" required>
                     </div>
 
                     <div id="confirmPasswordGroup" hidden>
@@ -109,7 +51,8 @@
                         <span>Acepto los <a href="/terminos" target="_blank">términos de uso</a>
                             y la <a href="/privacidad" target="_blank">política de privacidad</a>.</span>
                     </label>
-                    <button id="authButton" class="primary-button" type="submit" disabled>Continuar con correo</button>
+                    <button id="authButton" class="primary-button" type="submit" disabled>Iniciar sesión</button>
+                    <button id="forgotButton" class="text-button" type="button">¿Olvidaste tu contraseña?</button>
                     <button id="backButton" class="secondary-button" type="button" hidden>Volver al acceso</button>
                     <p id="authError" class="notice error" role="alert" hidden></p>
                     <div id="authSuccess" class="notice success" role="status" hidden>
@@ -117,12 +60,28 @@
                         <a id="devLink" href="#" hidden>Continuar con el enlace local</a>
                     </div>
                 </form>
-
+                <div id="googleAuthBlock" class="google-auth" hidden>
+                    <div class="auth-divider"><span>o</span></div>
+                    <a id="googleAuthButton" class="google-auth-button" href="/auth/google">
+                        <svg aria-hidden="true" viewBox="0 0 24 24">
+                            <path fill="#4285f4" d="M21.6 12.23c0-.71-.06-1.4-.18-2.06H12v3.9h5.38a4.6 4.6 0 0 1-2 3.02v2.53h3.24c1.9-1.75 2.98-4.33 2.98-7.39Z"/>
+                            <path fill="#34a853" d="M12 22c2.7 0 4.98-.9 6.63-2.38l-3.24-2.53c-.9.6-2.05.96-3.39.96-2.61 0-4.82-1.76-5.61-4.13H3.04v2.61A10 10 0 0 0 12 22Z"/>
+                            <path fill="#fbbc05" d="M6.39 13.92A6 6 0 0 1 6.08 12c0-.67.12-1.32.31-1.92V7.47H3.04A10 10 0 0 0 2 12c0 1.61.39 3.14 1.04 4.53l3.35-2.61Z"/>
+                            <path fill="#ea4335" d="M12 5.95c1.47 0 2.78.5 3.82 1.49l2.88-2.88A9.65 9.65 0 0 0 12 2a10 10 0 0 0-8.96 5.47l3.35 2.61C7.18 7.71 9.39 5.95 12 5.95Z"/>
+                        </svg>
+                        <span>Continuar con Google</span>
+                    </a>
+                    <p class="google-legal" id="googleLegal" hidden>Al continuar, aceptas los <a href="/terminos" target="_blank">términos</a> y la <a href="/privacidad" target="_blank">política de privacidad</a>.</p>
+                </div>
+                <p id="switchAuthPrompt" class="auth-switch">
+                    <span id="switchAuthHint">¿No tienes cuenta?</span>
+                    <a id="switchAuthMode" href="/login?mode=register">Crear cuenta</a>
+                </p>
             </div>
         </section>
     </main>
     <script src="/analytics.js?v=compact2"></script>
-    <script src="/login.js?v=plans1"></script>
+    <script src="/login.js?v=simple1"></script>
     <footer class="legal-links"><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a></footer>
 </body>
 </html>

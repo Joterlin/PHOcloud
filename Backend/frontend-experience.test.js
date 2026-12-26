@@ -126,10 +126,10 @@ test("el registro y el acceso usan únicamente el correo electrónico", () => {
     assert.match(loginScript, /Straclase tardó demasiado en responder/);
     assert.match(loginScript, /scrollIntoView\(\{ behavior: "smooth", block: "nearest" \}\)/);
     assert.match(loginCss, /\.notice\.error/);
-    assert.match(login, /id="passwordGroup" hidden/);
-    assert.match(loginScript, /configureMode\("password", \{ focus: true \}\)/);
-    assert.match(login, /id="signupPlans"[\s\S]*data-signup-plan="free"[\s\S]*data-signup-plan="professional"[\s\S]*data-signup-plan="studio"/);
-    assert.match(loginScript, /configuration\.mode === "live"/);
+    assert.match(login, /id="email" type="email"[\s\S]*id="password" type="password"[\s\S]*id="authButton"[^>]+>Iniciar sesión/);
+    assert.match(login, /id="authButton"[\s\S]*class="auth-switch"[\s\S]*href="\/login\?mode=register">Crear cuenta/);
+    assert.doesNotMatch(login, /Elige tu plan|signup-plans|[\d,]+\s*€/);
+    assert.doesNotMatch(loginScript, /signupBilling|updateSignupPlans|checkout-session/);
     assert.doesNotMatch(dashboardScript, /accountData\.username/);
 });
 
