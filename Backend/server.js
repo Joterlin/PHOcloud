@@ -1867,7 +1867,12 @@ async function issueAccountLink(req, user, purpose) {
     const continuation = claim && !isExpired(claim.delivery)
         ? "#" + new URLSearchParams({ claimGallery: claim.delivery.id, claimKey: claim.key })
         : "";
-    const link = `${publicBaseUrl(req)}/login?mode=${route}&token=${encodeURIComponent(token.token)}${continuation}`;
+    const query = new URLSearchParams({ mode: route, token: token.token });
+    const signupPlan = req.body?.signupPlan;
+    if (purpose === "verify_email" && ["professional", "studio"].includes(signupPlan)) {
+        query.set("signupPlan", signupPlan);
+    }
+    const link = `${publicBaseUrl(req)}/login?${query}${continuation}`;
     const result = await sendAccountLink({
         to: user.email,
         displayName: user.displayName || user.email || "Usuario",
@@ -2780,6 +2785,12 @@ app.get("/auth/status", (req, res) => {
     res.json({
         authenticated: Boolean(session),
         googleAuthEnabled: googleAuth.configured,
+        signupBilling: billing.publicConfiguration(),
+        signupLimits: Object.fromEntries(Object.entries(PLAN_LIMITS).map(([plan, limits]) => [plan, {
+            galleries: limits.galleries,
+            galleryLifetimeDays: limits.galleryLifetimeDays,
+            storageBytes: limits.storageBytes
+        }])),
         setupRequired: !isProduction
             && !deliveryStore.hasUsers()
             && isLocalRequest(req),

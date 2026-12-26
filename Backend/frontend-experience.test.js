@@ -125,7 +125,11 @@ test("el registro y el acceso usan únicamente el correo electrónico", () => {
     assert.match(loginScript, /AbortSignal\.timeout\(30_000\)/);
     assert.match(loginScript, /Straclase tardó demasiado en responder/);
     assert.match(loginScript, /scrollIntoView\(\{ behavior: "smooth", block: "nearest" \}\)/);
-    assert.match(loginCss, /@media \(min-width: 851px\)[\s\S]*#authError,[\s\S]*#authSuccess[\s\S]*position: fixed/);
+    assert.match(loginCss, /\.notice\.error/);
+    assert.match(login, /id="passwordGroup" hidden/);
+    assert.match(loginScript, /configureMode\("password", \{ focus: true \}\)/);
+    assert.match(login, /id="signupPlans"[\s\S]*data-signup-plan="free"[\s\S]*data-signup-plan="professional"[\s\S]*data-signup-plan="studio"/);
+    assert.match(loginScript, /configuration\.mode === "live"/);
     assert.doesNotMatch(dashboardScript, /accountData\.username/);
 });
 

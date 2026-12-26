@@ -66,6 +66,10 @@ test("recorrido de registro, permisos de visualización y envío", async () => {
 
     try {
         await waitForServer(baseUrl, child);
+        const { data: signupStatus } = await jsonRequest(`${baseUrl}/auth/status`);
+        assert.equal(signupStatus.signupBilling.plans.professional.monthlyAmount, 499);
+        assert.equal(signupStatus.signupBilling.plans.studio.monthlyAmount, 999);
+        assert.equal(signupStatus.signupLimits.free.galleries, 3);
 
         const robots = await fetch(`${baseUrl}/robots.txt`);
         const robotsText = await robots.text();
@@ -587,7 +591,7 @@ test("recorrido de registro, permisos de visualización y envío", async () => {
         assert.equal((await rejectedGuestGallery.json()).code, "GUEST_GALLERY_LIMIT");
         const galleryRegistration = await jsonRequest(`${baseUrl}/auth/register`, {
             method: "POST",
-            body: { ...registration, email: "galeria@example.com", acceptTerms: true, ...claimData }
+            body: { ...registration, email: "galeria@example.com", acceptTerms: true, signupPlan: "professional", ...claimData }
         });
         assert.equal(galleryRegistration.response.status, 201);
         const verifyGalleryLink = new URL(galleryRegistration.data.devLink);
@@ -595,6 +599,7 @@ test("recorrido de registro, permisos de visualización y envío", async () => {
         assert.equal(emailClaim.get("claimGallery"), claimData.claimGallery);
         assert.equal(emailClaim.get("claimKey"), claimData.claimKey);
         assert.equal(verifyGalleryLink.searchParams.has("claimKey"), false);
+        assert.equal(verifyGalleryLink.searchParams.get("signupPlan"), "professional");
         const galleryVerification = await jsonRequest(`${baseUrl}/auth/verify-email`, {
             method: "POST", body: { token: verifyGalleryLink.searchParams.get("token") }
         });

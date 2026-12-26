@@ -3323,6 +3323,23 @@ Promise.all([
         window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
     }
     const billingResult = url.searchParams.get("billing");
+    const signupPlan = url.searchParams.get("signupPlan");
+    if (["professional", "studio"].includes(signupPlan)) {
+        url.searchParams.delete("signupPlan");
+        window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+        const billing = accountData?.billing;
+        if (billing?.enabled && billing.mode === "live" && billing.plans?.[signupPlan]?.available
+            && accountData.usage.plan !== signupPlan) {
+            const showPlan = () => {
+                if (!accountDialog.open) accountDialog.showModal();
+                byId("billingMessage").textContent =
+                    `Has elegido el plan ${billing.plans[signupPlan].name}. Confirma la suscripción si quieres activarlo.`;
+                document.querySelector(`[data-billing-plan="${signupPlan}"]`)?.focus();
+            };
+            if (editDialog.open) editDialog.addEventListener("close", showPlan, { once: true });
+            else showPlan();
+        }
+    }
     if (!["success", "cancel"].includes(billingResult)) return;
     accountDialog.showModal();
     byId("billingMessage").textContent = billingResult === "success"

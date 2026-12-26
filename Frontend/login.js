@@ -1,9 +1,10 @@
 const byId = (id) => document.getElementById(id);
 const authForm = byId("authForm");
-const authTabs = byId("authTabs");
+const switchAuthMode = byId("switchAuthMode");
+const signupPlans = byId("signupPlans");
+const authPanel = byId("authPanel");
 const authTitle = byId("authTitle");
 const authIntro = byId("authIntro");
-const authEyebrow = byId("authEyebrow");
 const authButton = byId("authButton");
 const backButton = byId("backButton");
 const authError = byId("authError");
@@ -22,6 +23,7 @@ const galleryKeyPattern = /^[A-Za-z0-9_-]{43}$/;
 const oauthError = params.get("oauthError") || "";
 const PENDING_TRANSFER_CLAIM_KEY = "straclase-pending-transfer-claim";
 const PENDING_GALLERY_CLAIM_KEY = "straclase-pending-gallery-claim";
+const OAUTH_GALLERY_CLAIM_KEY = "straclase-oauth-gallery-claim";
 const validResourceId = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value || "");
 function pendingClaim(key) {
     try {
@@ -65,6 +67,7 @@ if (hasPrivateGalleryLink) {
 }
 const savedGalleryClaim = (hasPrivateGalleryLink ? privateGalleryId : "")
     || nextClaims.gallery
+    || (oauthError ? recoverOAuthGallery() : "")
     || pendingClaim(PENDING_GALLERY_CLAIM_KEY);
 const savedTransferClaim = nextClaims.transfer
     || pendingClaim(PENDING_TRANSFER_CLAIM_KEY);
@@ -77,9 +80,20 @@ const workspaceTarget = savedGalleryClaim
         : savedTransferClaim
             ? `/app?claimTransfer=${encodeURIComponent(savedTransferClaim)}`
             : "/app";
-const redirectTarget = hasPrivateGalleryLink
-    ? `${workspaceTarget}#${new URLSearchParams({ claimKey: privateGalleryKey })}`
-    : workspaceTarget;
+const paidPlans = ["professional", "studio"];
+let signupPlan = paidPlans.includes(params.get("signupPlan")) ? params.get("signupPlan") : "free";
+let signupOffers = {};
+
+function nextWorkspace({ includePrivateKey = true, includePlan = false } = {}) {
+    const url = new URL(workspaceTarget, window.location.origin);
+    if (includePlan && paidPlans.includes(signupPlan)) url.searchParams.set("signupPlan", signupPlan);
+    if (includePrivateKey && hasPrivateGalleryLink) {
+        const values = new URLSearchParams(url.hash.slice(1));
+        values.set("claimKey", privateGalleryKey);
+        url.hash = values.toString();
+    }
+    return url.pathname + url.search + url.hash;
+}
 
 function galleryClaimFormData() {
     if (!savedGalleryClaim) return {};
@@ -90,9 +104,17 @@ function galleryClaimFormData() {
     return galleryKeyPattern.test(key) ? { claimGallery: savedGalleryClaim, claimKey: key } : {};
 }
 
+function recoverOAuthGallery() {
+    try {
+        const id = sessionStorage.getItem(OAUTH_GALLERY_CLAIM_KEY);
+        sessionStorage.removeItem(OAUTH_GALLERY_CLAIM_KEY);
+        return validResourceId(id) ? id : "";
+    } catch { return ""; }
+}
+
 let setupRequired = false;
 let googleAuthEnabled = false;
-let mode = params.get("mode") || "login";
+let mode = params.get("mode") === "register" ? "plans" : (params.get("mode") || "login");
 const accountToken = params.get("token") || "";
 let backTargetMode = "login";
 let backEmail = "";
@@ -144,43 +166,68 @@ function showSuccess(message, link = null) {
     revealNotice(authSuccess);
 }
 
-function configureMode(nextMode) {
+function configureMode(nextMode, { focus = false } = {}) {
     mode = nextMode;
     clearNotices();
-    backTargetMode = "login";
+    backTargetMode = mode === "forgot" ? "password" : "login";
     backEmail = "";
     backButton.textContent = "Volver al acceso";
-    authTabs.hidden = !["login", "register"].includes(mode) || setupRequired;
+    signupPlans.hidden = mode !== "plans";
+    authPanel.hidden = mode === "plans";
+    switchAuthMode.hidden = setupRequired || mode === "verify" || mode === "reset";
+    const showLoginLink = ["plans", "register"].includes(mode);
+    switchAuthMode.textContent = showLoginLink ? "Iniciar sesión" : "Crear cuenta";
+    const switchUrl = new URL(window.location.href);
+    switchUrl.searchParams.delete("token");
+    switchUrl.searchParams.delete("signupPlan");
+    switchUrl.searchParams.delete("oauthError");
+    if (showLoginLink) switchUrl.searchParams.delete("mode");
+    else switchUrl.searchParams.set("mode", "register");
+    switchAuthMode.href = switchUrl.pathname + switchUrl.search + switchUrl.hash;
     googleAuthBlock.hidden = !googleAuthEnabled
         || !["login", "register"].includes(mode)
         || setupRequired;
-    backButton.hidden = ["login", "register", "setup"].includes(mode);
+    googleAuthButton.href = `/auth/google?next=${encodeURIComponent(nextWorkspace({
+        includePrivateKey: false, includePlan: mode === "register"
+    }))}`;
+    byId("googleLegal").hidden = mode !== "register";
+    byId("changeSignupPlan").hidden = mode !== "register";
+    backButton.hidden = ["login", "register", "setup", "verify"].includes(mode);
+    if (mode === "password") backButton.textContent = "Cambiar correo";
+    if (mode === "forgot") backButton.textContent = "Volver a la contraseña";
     byId("termsText").hidden = mode !== "register";
     byId("acceptTerms").disabled = mode !== "register";
     byId("acceptTerms").required = mode === "register";
-    for (const button of authTabs.querySelectorAll("button")) {
-        button.classList.toggle("active", button.dataset.mode === mode);
-    }
-
     setGroup("displayNameGroup", mode === "register");
     setGroup("emailGroup", ["login", "register", "setup", "forgot", "resend"].includes(mode));
-    setGroup("passwordGroup", ["login", "register", "setup", "reset"].includes(mode));
+    setGroup("passwordGroup", ["password", "register", "setup", "reset"].includes(mode));
     setGroup("confirmPasswordGroup", ["register", "setup", "reset"].includes(mode));
-    byId("forgotButton").hidden = mode !== "login";
-    passwordInput.autocomplete = mode === "login" ? "current-password" : "new-password";
+    byId("forgotButton").hidden = mode !== "password";
+    passwordInput.autocomplete = mode === "password" ? "current-password" : "new-password";
+    if (mode === "password") passwordInput.removeAttribute("minlength");
+    else passwordInput.minLength = 10;
+
+    if (mode === "plans") {
+        if (focus) byId("signupPlansTitle").focus();
+        return;
+    }
 
     const content = {
-        login: ["STRACLASE", "Entrar", "Tu espacio de trabajo.", "Entrar"],
-        register: ["GRATIS", "Crear cuenta", "3 galerías incluidas.", "Crear cuenta"],
-        setup: ["INICIO", "Crear cuenta", "Configura tu espacio.", "Crear cuenta"],
-        forgot: ["ACCESO", "Recuperar contraseña", "Recibirás un enlace.", "Enviar enlace"],
-        resend: ["CORREO", "Reenviar verificación", "Escribe tu correo.", "Reenviar"],
-        reset: ["ACCESO", "Nueva contraseña", "Mínimo 10 caracteres.", "Guardar"],
-        verify: ["CORREO", "Verificando…", "", "Verificando…"]
+        login: ["Inicia sesión", "", "Continuar con correo"],
+        password: ["Introduce tu contraseña", emailInput.value.trim(), "Entrar"],
+        register: ["Crea tu cuenta", signupPlan === "free" ? "Plan Gratis"
+            : `Plan ${signupOffers[signupPlan]?.name || (signupPlan === "professional" ? "Creador" : "Pro")} · El pago se confirma después.`, "Crear cuenta"],
+        setup: ["Crea tu cuenta", "", "Crear cuenta"],
+        forgot: ["Recupera tu contraseña", "Te enviaremos un enlace.", "Enviar enlace"],
+        resend: ["Reenviar verificación", "", "Reenviar"],
+        reset: ["Nueva contraseña", "Mínimo 10 caracteres.", "Guardar"],
+        verify: ["Verificando tu correo…", "", ""]
     }[mode] || null;
     if (!content) return configureMode("login");
-    [authEyebrow.textContent, authTitle.textContent, authIntro.textContent, authButton.textContent] = content;
+    [authTitle.textContent, authIntro.textContent, authButton.textContent] = content;
+    authIntro.hidden = !content[1];
     authButton.hidden = mode === "verify";
+    if (focus) (mode === "password" ? passwordInput : authTitle).focus();
     if (mode === "verify") verifyEmail();
 }
 
@@ -228,7 +275,7 @@ async function verifyEmail() {
             ? "Correo confirmado. Abriendo tu espacio…"
             : data.message);
         if (data.authenticated) {
-            window.setTimeout(() => window.location.replace(redirectTarget), 600);
+            window.setTimeout(() => window.location.replace(nextWorkspace({ includePlan: true })), 600);
         } else {
             backButton.hidden = false;
         }
@@ -238,25 +285,56 @@ async function verifyEmail() {
     }
 }
 
-authTabs.addEventListener("click", (event) => {
-    const targetMode = event.target.dataset.mode;
-    if (targetMode) configureMode(targetMode);
+switchAuthMode.addEventListener("click", (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || authButton.disabled) return;
+    event.preventDefault();
+    history.pushState({}, "", switchAuthMode.href);
+    signupPlan = "free";
+    configureMode(["plans", "register"].includes(mode) ? "login" : "plans", { focus: true });
 });
-byId("forgotButton").addEventListener("click", () => configureMode("forgot"));
+window.addEventListener("popstate", () => {
+    const destinationMode = new URLSearchParams(location.search).get("mode");
+    if (!setupRequired && (!destinationMode || destinationMode === "register")) {
+        configureMode(destinationMode === "register" ? "plans" : "login");
+    }
+});
+signupPlans.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-signup-plan]");
+    if (!button || button.disabled) return;
+    signupPlan = button.dataset.signupPlan;
+    trackSignupStarted();
+    configureMode("register", { focus: true });
+});
+byId("changeSignupPlan").addEventListener("click", () => configureMode("plans", { focus: true }));
+byId("forgotButton").addEventListener("click", () => configureMode("forgot", { focus: true }));
 googleAuthButton.addEventListener("click", () => {
     if (mode === "register") trackSignupStarted();
+    if (savedGalleryClaim) {
+        try { sessionStorage.setItem(OAUTH_GALLERY_CLAIM_KEY, savedGalleryClaim); } catch {}
+    }
 });
 backButton.addEventListener("click", () => {
-    history.replaceState({}, "", "/login");
+    if (mode === "verify" || mode === "reset") {
+        const url = new URL(window.location.href);
+        for (const key of ["mode", "token", "signupPlan"]) url.searchParams.delete(key);
+        history.replaceState({}, "", url.pathname + url.search);
+    }
     const target = backTargetMode;
     const email = backEmail;
-    configureMode(target);
+    if (mode === "password") passwordInput.value = "";
+    configureMode(target, { focus: true });
     if (email) emailInput.value = email;
 });
 
 authForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (authButton.disabled || signupPlans.hidden === false) return;
     clearNotices();
+    if (!authForm.reportValidity()) return;
+    if (mode === "login") {
+        configureMode("password", { focus: true });
+        return;
+    }
     if (["register", "setup", "reset"].includes(mode)
         && passwordInput.value !== confirmPasswordInput.value) {
         showError("Las contraseñas no coinciden");
@@ -266,14 +344,14 @@ authForm.addEventListener("submit", async (event) => {
     const previousText = authButton.textContent;
     authButton.textContent = "Procesando…";
     try {
-        if (mode === "login") {
+        if (mode === "password") {
             const data = await request("/auth/login", {
                 email: emailInput.value.trim(),
                 password: passwordInput.value
             });
             await window.straclaseAnalytics?.identify(data.analyticsDistinctId);
             await window.straclaseAnalytics?.capture("login_completed");
-            window.location.replace(redirectTarget);
+            window.location.replace(nextWorkspace());
             return;
         }
         if (mode === "setup") {
@@ -281,7 +359,7 @@ authForm.addEventListener("submit", async (event) => {
                 email: emailInput.value.trim(),
                 password: passwordInput.value
             });
-            window.location.replace(redirectTarget);
+            window.location.replace(nextWorkspace());
             return;
         }
         if (mode === "register") {
@@ -291,6 +369,7 @@ authForm.addEventListener("submit", async (event) => {
                 email: emailInput.value.trim(),
                 password: passwordInput.value,
                 acceptTerms: byId("acceptTerms").checked,
+                signupPlan,
                 ...galleryClaimFormData()
             });
             showSuccess(data.message, data.devLink);
@@ -302,7 +381,7 @@ authForm.addEventListener("submit", async (event) => {
                 mode === "forgot" ? "/auth/forgot-password" : "/auth/resend-verification",
                 {
                     email: emailInput.value.trim(),
-                    ...(mode === "resend" ? galleryClaimFormData() : {})
+                    ...(mode === "resend" ? { signupPlan, ...galleryClaimFormData() } : {})
                 }
             );
             showSuccess(data.message, data.devLink);
@@ -330,19 +409,58 @@ authForm.addEventListener("submit", async (event) => {
     }
 });
 
+function updateSignupPlans(status) {
+    const configuration = status.signupBilling;
+    signupOffers = configuration?.plans || {};
+    for (const [plan, limits] of Object.entries(status.signupLimits || {})) {
+        const galleryLimit = document.querySelector(`[data-gallery-limit="${plan}"]`);
+        const storageLimit = document.querySelector(`[data-storage="${plan}"]`);
+        const days = document.querySelector(`[data-gallery-days="${plan}"]`);
+        if (galleryLimit) galleryLimit.textContent = limits.galleries;
+        if (storageLimit) storageLimit.textContent =
+            `${new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 }).format(limits.storageBytes / (1024 ** 3))} GiB`;
+        if (days) days.textContent = limits.galleryLifetimeDays;
+    }
+
+    let paidPlansAvailable = false;
+    for (const plan of paidPlans) {
+        const offer = signupOffers[plan];
+        const button = document.querySelector(`[data-signup-plan="${plan}"]`);
+        if (offer) {
+            document.querySelector(`[data-price="${plan}"]`).textContent =
+                new Intl.NumberFormat("es-ES", { style: "currency", currency: offer.currency })
+                    .format(offer.monthlyAmount / 100);
+        }
+        const available = configuration?.enabled && configuration.mode === "live" && offer?.available;
+        button.disabled = !available;
+        button.textContent = available ? `Elegir ${offer.name}` : "Vista previa";
+        paidPlansAvailable ||= Boolean(available);
+    }
+    const planStatus = byId("signupPlanStatus");
+    planStatus.textContent = paidPlansAvailable
+        ? "Si eliges un plan de pago, podrás confirmarlo después de crear tu cuenta."
+        : "Puedes registrarte gratis. Los planes de pago se muestran como vista previa.";
+    planStatus.hidden = false;
+}
+
 async function initialize() {
+    const initialMode = mode;
+    if (initialMode !== "verify") configureMode(initialMode);
     try {
-        const response = await fetch("/auth/status");
+        const response = await fetch("/auth/status", { signal: AbortSignal.timeout(10_000) });
+        if (!response.ok) throw new Error("No se pudo consultar la sesión");
         const status = await response.json();
-        if (status.authenticated && mode !== "verify") return window.location.replace(redirectTarget);
+        if (status.authenticated && initialMode !== "verify") return window.location.replace(nextWorkspace());
         setupRequired = status.setupRequired;
         googleAuthEnabled = status.googleAuthEnabled === true;
-        googleAuthButton.href = `/auth/google?next=${encodeURIComponent(workspaceTarget)}`;
-        if (setupRequired) mode = "setup";
-        configureMode(mode);
+        updateSignupPlans(status);
+        configureMode(setupRequired && initialMode !== "verify" ? "setup" : mode);
         if (oauthError) showError(oauthError);
     } catch {
-        showError("No se pudo conectar con Straclase");
+        if (mode === "verify") configureMode("verify");
+        else if (mode !== "plans") showError("No se pudo consultar tu sesión. Puedes intentar entrar de nuevo.");
+    } finally {
+        authButton.disabled = false;
     }
 }
 

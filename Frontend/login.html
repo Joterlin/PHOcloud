@@ -5,38 +5,66 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Galerías privadas y profesionales para fotógrafos.">
     <meta name="robots" content="noindex,nofollow">
-    <meta name="theme-color" content="#171715">
+    <meta name="theme-color" content="#f5f3ed">
     <title>Acceso · Straclase</title>
     <link rel="icon" href="/assets/straclase-icon-96.png" sizes="96x96" type="image/png">
     <link rel="icon" href="/assets/straclase-favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/assets/straclase-icon-192.png">
     <link rel="manifest" href="/site.webmanifest">
     <script src="/theme.js"></script>
-    <link rel="stylesheet" href="/login.css?v=20261115-copy1">
+    <link rel="stylesheet" href="/login.css?v=plans1">
 </head>
 <body>
-    <button id="themeToggle" class="theme-toggle auth-theme-toggle" type="button"></button>
+    <header class="site-header">
+        <a class="wordmark" href="/" aria-label="Straclase, inicio"><img src="/assets/straclase-mark.png" alt=""><span>Straclase</span></a>
+        <nav class="header-actions" aria-label="Cuenta">
+            <a id="switchAuthMode" href="/login?mode=register">Crear cuenta</a>
+            <button id="themeToggle" class="theme-toggle" type="button"></button>
+        </nav>
+    </header>
     <main class="auth-shell">
-        <section class="auth-story" aria-label="Presentación">
-            <a class="wordmark" href="/"><img src="/assets/straclase-mark.png" alt=""><span>Straclase</span></a>
-            <div>
-                <p class="eyebrow">PARA FOTÓGRAFOS</p>
-                <h1>Tus fotos, bien entregadas.</h1>
-                <p>Galerías privadas para tus clientes.</p>
+        <section id="signupPlans" class="signup-plans" aria-labelledby="signupPlansTitle" hidden>
+            <h1 id="signupPlansTitle" tabindex="-1">Elige tu plan</h1>
+            <div class="signup-plan-grid">
+                <article class="signup-plan">
+                    <h2>Gratis</h2>
+                    <p class="signup-price"><strong>0 €</strong><span> / mes</span></p>
+                    <ul>
+                        <li><span data-gallery-limit="free">3</span> galerías</li>
+                        <li><span data-storage="free">3 GiB</span> de almacenamiento</li>
+                        <li>Hasta <span data-gallery-days="free">7</span> días por galería</li>
+                    </ul>
+                    <button class="secondary-button" type="button" data-signup-plan="free">Empezar gratis</button>
+                </article>
+                <article class="signup-plan featured">
+                    <h2>Creador</h2>
+                    <p class="signup-price"><strong data-price="professional">4,99 €</strong><span> / mes</span></p>
+                    <ul>
+                        <li><span data-gallery-limit="professional">25</span> galerías</li>
+                        <li><span data-storage="professional">50 GiB</span> de almacenamiento</li>
+                        <li>Sin límite de 7 días</li>
+                    </ul>
+                    <button class="primary-button" type="button" data-signup-plan="professional" disabled>Vista previa</button>
+                </article>
+                <article class="signup-plan">
+                    <h2>Pro</h2>
+                    <p class="signup-price"><strong data-price="studio">9,99 €</strong><span> / mes</span></p>
+                    <ul>
+                        <li><span data-gallery-limit="studio">100</span> galerías</li>
+                        <li><span data-storage="studio">150 GiB</span> de almacenamiento</li>
+                        <li>Sin límite de 7 días</li>
+                    </ul>
+                    <button class="secondary-button" type="button" data-signup-plan="studio" disabled>Vista previa</button>
+                </article>
             </div>
-            <p class="story-foot">3 galerías gratis</p>
+            <p class="plan-status" id="signupPlanStatus" hidden></p>
         </section>
 
-        <section class="auth-panel">
+        <section id="authPanel" class="auth-panel" aria-labelledby="authTitle">
             <div class="auth-card">
-                <div id="authTabs" class="auth-tabs">
-                    <button type="button" data-mode="login" class="active">Entrar</button>
-                    <button type="button" data-mode="register">Crear cuenta</button>
-                </div>
-
-                <p class="eyebrow" id="authEyebrow">STRACLASE</p>
-                <h2 id="authTitle">Entrar</h2>
-                <p class="intro" id="authIntro">Tu espacio de trabajo.</p>
+                <h1 id="authTitle" tabindex="-1">Inicia sesión</h1>
+                <p class="intro" id="authIntro" hidden></p>
+                <button id="changeSignupPlan" class="text-button" type="button" hidden>Cambiar de plan</button>
                 <div id="googleAuthBlock" class="google-auth" hidden>
                     <a id="googleAuthButton" class="google-auth-button" href="/auth/google">
                         <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -47,7 +75,7 @@
                         </svg>
                         <span>Continuar con Google</span>
                     </a>
-                    <p class="google-legal">Al continuar, aceptas los <a href="/terminos" target="_blank">términos</a> y la <a href="/privacidad" target="_blank">política de privacidad</a>.</p>
+                    <p class="google-legal" id="googleLegal" hidden>Al continuar, aceptas los <a href="/terminos" target="_blank">términos</a> y la <a href="/privacidad" target="_blank">política de privacidad</a>.</p>
                     <div class="auth-divider"><span>o continúa con tu correo</span></div>
                 </div>
 
@@ -63,7 +91,7 @@
                             autocapitalize="none" spellcheck="false" required>
                     </div>
 
-                    <div id="passwordGroup">
+                    <div id="passwordGroup" hidden>
                         <div class="label-row">
                             <label for="password">Contraseña</label>
                             <button id="forgotButton" class="text-button" type="button">¿La olvidaste?</button>
@@ -76,7 +104,12 @@
                         <input id="confirmPassword" type="password" minlength="10" maxlength="128" autocomplete="new-password">
                     </div>
 
-                    <button id="authButton" class="primary-button" type="submit">Entrar</button>
+                    <label class="terms" id="termsText" for="acceptTerms" hidden>
+                        <input id="acceptTerms" type="checkbox">
+                        <span>Acepto los <a href="/terminos" target="_blank">términos de uso</a>
+                            y la <a href="/privacidad" target="_blank">política de privacidad</a>.</span>
+                    </label>
+                    <button id="authButton" class="primary-button" type="submit" disabled>Continuar con correo</button>
                     <button id="backButton" class="secondary-button" type="button" hidden>Volver al acceso</button>
                     <p id="authError" class="notice error" role="alert" hidden></p>
                     <div id="authSuccess" class="notice success" role="status" hidden>
@@ -85,16 +118,11 @@
                     </div>
                 </form>
 
-                <label class="terms" id="termsText" for="acceptTerms" hidden>
-                    <input id="acceptTerms" type="checkbox">
-                    <span>Acepto los <a href="/terminos" target="_blank">términos de uso</a>
-                        y la <a href="/privacidad" target="_blank">política de privacidad</a>.</span>
-                </label>
             </div>
         </section>
     </main>
     <script src="/analytics.js?v=compact2"></script>
-    <script src="/login.js?v=save-link1"></script>
+    <script src="/login.js?v=plans1"></script>
     <footer class="legal-links"><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a></footer>
 </body>
 </html>
