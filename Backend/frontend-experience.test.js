@@ -80,6 +80,10 @@ test("Straclase se presenta y funciona únicamente como plataforma de galerías"
     assert.match(home, /Galerías profesionales para fotógrafos/);
     assert.doesNotMatch(home, /Crear mi primera galería|hero-copy|Laura & Daniel/);
     assert.match(home, /id="quickGalleryForm"/);
+    assert.match(home, /id="quickGalleryFiles"[\s\S]*id="quickGalleryName"[\s\S]*id="quickGallerySubmit"/);
+    assert.match(home, /id="quickGalleryName"[^>]+maxlength="80">/);
+    assert.match(home, /id="quickExampleImage" src="\/assets\/straclase-costa\.jpg"/);
+    assert.ok(fs.statSync(path.join(root, "public/assets/straclase-costa.jpg")).size > 0);
     assert.doesNotMatch(dashboard, /Laura y Daniel|PASO 0[12]|id="clientEmail"/);
     assert.match(home, /Guardar en mi espacio/);
     const homeScript = read("public/home.js");

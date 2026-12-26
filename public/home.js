@@ -9,6 +9,11 @@
     const dropzone = document.getElementById("quickDropzone");
     const summary = document.getElementById("quickFilesSummary");
     const preview = document.getElementById("quickPreview");
+    const clearFiles = document.getElementById("quickClearFiles");
+    const exampleImage = document.getElementById("quickExampleImage");
+    const exampleLabel = document.getElementById("quickExampleLabel");
+    const exampleTitle = document.getElementById("quickExampleTitle");
+    const exampleSource = exampleImage.getAttribute("src");
     const errorBox = document.getElementById("quickGalleryError");
     const submit = document.getElementById("quickGallerySubmit");
     const progress = document.getElementById("quickProgress");
@@ -26,6 +31,7 @@
     let limits = defaultLimits;
     let selectedFiles = [];
     let previewUrls = [];
+    let uploading = false;
 
     function formatBytes(bytes) {
         if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -47,22 +53,32 @@
         previewUrls = [];
     }
 
+    function updateCoverTitle() {
+        exampleTitle.textContent = nameInput.value.trim()
+            || (selectedFiles.length ? "Mi galería" : "Luz de costa");
+        exampleLabel.textContent = selectedFiles.length ? "Tu galería" : "Galería de ejemplo";
+    }
+
     function renderSelection() {
         clearPreviewUrls();
         preview.replaceChildren();
+        clearFiles.hidden = selectedFiles.length === 0;
+        exampleImage.src = exampleSource;
+        updateCoverTitle();
         if (!selectedFiles.length) {
             summary.textContent = "o arrástralas aquí";
             return;
         }
         const total = selectedFiles.reduce((sum, file) => sum + file.size, 0);
         summary.textContent = `${selectedFiles.length} foto${selectedFiles.length === 1 ? "" : "s"} · ${formatBytes(total)}`;
-        for (const file of selectedFiles.slice(0, 5)) {
+        for (const [index, file] of selectedFiles.slice(0, 5).entries()) {
             const url = URL.createObjectURL(file);
             previewUrls.push(url);
             const image = document.createElement("img");
             image.src = url;
             image.alt = "";
             preview.appendChild(image);
+            if (index === 0) exampleImage.src = url;
         }
         if (selectedFiles.length > 5) {
             const more = document.createElement("span");
@@ -73,10 +89,12 @@
     }
 
     function selectFiles(files) {
+        if (uploading) return;
         clearError();
         const candidates = Array.from(files || []);
-        const invalid = candidates.find((file) => !file.type.startsWith("image/"));
-        if (invalid) return showError("Selecciona únicamente fotografías.");
+        if (!candidates.length) return;
+        const invalid = candidates.find((file) => !/\.(jpe?g|png|gif|webp|avif|heic|heif)$/i.test(file.name));
+        if (invalid) return showError("Elige fotos en JPG, PNG, GIF, WebP, AVIF o HEIC.");
         if (candidates.length > limits.maxFiles) {
             return showError(`Puedes añadir hasta ${limits.maxFiles} fotografías.`);
         }
@@ -92,6 +110,11 @@
         renderSelection();
     }
 
+    function setProgress(percent) {
+        progressBar.style.width = `${percent}%`;
+        progress.setAttribute("aria-valuenow", String(percent));
+    }
+
     function uploadGallery(formData) {
         return new Promise((resolve, reject) => {
             const request = new XMLHttpRequest();
@@ -100,7 +123,7 @@
             request.timeout = 60 * 60 * 1000;
             request.upload.addEventListener("progress", (event) => {
                 if (!event.lengthComputable) return;
-                progressBar.style.width = `${Math.round(event.loaded / event.total * 100)}%`;
+                setProgress(Math.round(event.loaded / event.total * 100));
             });
             request.addEventListener("load", () => {
                 const data = request.response || {};
@@ -117,11 +140,24 @@
         });
     }
 
-    fileInput.addEventListener("change", () => selectFiles(fileInput.files));
+    exampleImage.addEventListener("error", () => {
+        if (exampleImage.getAttribute("src") !== exampleSource) exampleImage.src = exampleSource;
+    });
+    nameInput.addEventListener("input", updateCoverTitle);
+    fileInput.addEventListener("change", () => {
+        selectFiles(fileInput.files);
+        fileInput.value = "";
+    });
+    clearFiles.addEventListener("click", () => {
+        selectedFiles = [];
+        clearError();
+        renderSelection();
+        fileInput.focus();
+    });
     for (const eventName of ["dragenter", "dragover"]) {
         dropzone.addEventListener(eventName, (event) => {
             event.preventDefault();
-            dropzone.classList.add("is-dragging");
+            if (!uploading) dropzone.classList.add("is-dragging");
         });
     }
     for (const eventName of ["dragleave", "drop"]) {
@@ -134,18 +170,23 @@
 
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
+        if (uploading) return;
         clearError();
-        const galleryName = nameInput.value.trim();
-        if (!galleryName) return showError("Escribe un nombre para la galería.");
-        if (!selectedFiles.length) return showError("Selecciona al menos una fotografía.");
+        const galleryName = nameInput.value.trim() || "Mi galería";
+        if (!selectedFiles.length) {
+            showError("Añade al menos una foto.");
+            fileInput.focus();
+            return;
+        }
 
         const data = new FormData();
         data.append("clientName", galleryName);
         for (const file of selectedFiles) data.append("photos", file);
-        submit.disabled = true;
+        uploading = true;
+        for (const control of [submit, fileInput, nameInput, clearFiles]) control.disabled = true;
         submit.textContent = "Creando…";
         progress.hidden = false;
-        progressBar.style.width = "0%";
+        setProgress(0);
         window.straclaseAnalytics?.capture("guest_gallery_started", {
             file_count: selectedFiles.length,
             total_size_mb: Math.round(selectedFiles.reduce(
@@ -163,7 +204,8 @@
             } catch {}
             form.hidden = true;
             result.hidden = false;
-            progressBar.style.width = "100%";
+            setProgress(100);
+            result.focus({ preventScroll: true });
             window.straclaseAnalytics?.capture("guest_gallery_completed", {
                 file_count: created.photoCount
             });
@@ -171,7 +213,8 @@
             showError(error.message);
             progress.hidden = true;
         } finally {
-            submit.disabled = false;
+            uploading = false;
+            for (const control of [submit, fileInput, nameInput, clearFiles]) control.disabled = false;
             submit.textContent = "Crear galería";
         }
     });
@@ -191,5 +234,4 @@
         .then((response) => response.ok ? response.json() : null)
         .then((data) => { if (data?.enabled) limits = { ...defaultLimits, ...data }; })
         .catch(() => {});
-    window.addEventListener("pagehide", clearPreviewUrls);
 }());

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="description" content="Crea galerías privadas y profesionales para entregar fotografías a tus clientes con tu propia marca.">
     <meta name="robots" content="index,follow,max-image-preview:large">
-    <meta name="theme-color" content="#f2eee6">
+    <meta name="theme-color" content="#f5f3ed">
     <title>Straclase · Galerías profesionales para fotógrafos</title>
     <link rel="canonical" href="https://straclase.com/">
     <meta property="og:type" content="website">
@@ -26,7 +26,7 @@
     <link rel="icon" href="/assets/straclase-favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/assets/straclase-icon-192.png">
     <link rel="manifest" href="/site.webmanifest">
-    <link rel="stylesheet" href="/home.css?v=compact2">
+    <link rel="stylesheet" href="/home.css?v=editorial1">
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
@@ -63,38 +63,39 @@
     </header>
 
     <main>
-        <section class="hero">
+        <div class="hero">
             <section id="crearGaleria" class="quick-gallery" aria-labelledby="quickGalleryTitle">
                 <div class="quick-gallery-heading">
-                    <div>
-                        <p class="eyebrow">CREACIÓN RÁPIDA</p>
-                        <h1 id="quickGalleryTitle">Nueva galería</h1>
-                    </div>
-                    <span class="quick-badge">Sin cuenta</span>
+                    <h1 id="quickGalleryTitle">Nueva galería</h1>
+                    <p>Comparte tus fotos con un enlace, sin cuenta.</p>
                 </div>
                 <form id="quickGalleryForm" novalidate>
-                    <label class="quick-field" for="quickGalleryName">
-                        <span>Nombre de la galería</span>
-                        <input id="quickGalleryName" name="clientName" maxlength="80" required>
-                    </label>
                     <label id="quickDropzone" class="quick-dropzone" for="quickGalleryFiles">
-                        <input id="quickGalleryFiles" type="file" accept="image/*" multiple required>
-                        <strong>Seleccionar fotografías</strong>
-                        <span id="quickFilesSummary">o arrástralas aquí</span>
+                        <input id="quickGalleryFiles" type="file" accept=".jpg,.jpeg,.png,.gif,.webp,.avif,.heic,.heif" multiple>
+                        <span class="upload-mark" aria-hidden="true"></span>
+                        <span class="upload-label">
+                            <strong>Añadir fotos</strong>
+                            <span id="quickFilesSummary" aria-live="polite">o arrástralas aquí</span>
+                        </span>
                     </label>
-                    <div id="quickPreview" class="quick-preview" aria-live="polite"></div>
+                    <div id="quickPreview" class="quick-preview"></div>
+                    <button id="quickClearFiles" class="quick-clear" type="button" hidden>Quitar selección</button>
+                    <label class="quick-field" for="quickGalleryName">
+                        <span>Nombre de la galería <small>(opcional)</small></span>
+                        <input id="quickGalleryName" name="clientName" maxlength="80">
+                    </label>
                     <p id="quickGalleryError" class="quick-error" role="alert" hidden></p>
-                    <div id="quickProgress" class="quick-progress" hidden>
+                    <div id="quickProgress" class="quick-progress" role="progressbar"
+                        aria-label="Subida de fotos" aria-valuemin="0" aria-valuemax="100" hidden>
                         <span id="quickProgressBar"></span>
                     </div>
                     <button id="quickGallerySubmit" class="button button-dark quick-submit" type="submit">
                         Crear galería
                     </button>
-                    <p class="quick-note">Hasta 100 fotos · 1 GB · enlace privado durante 24 h</p>
+                    <p class="quick-note">Hasta 100 fotos · 1 GB · Disponible 24 h</p>
                 </form>
-                <div id="quickGalleryResult" class="quick-result" hidden>
-                    <p class="eyebrow">GALERÍA CREADA</p>
-                    <h3>Ya puedes compartirla.</h3>
+                <div id="quickGalleryResult" class="quick-result" tabindex="-1" hidden>
+                    <h2>Enlace listo para compartir</h2>
                     <div class="quick-result-link">
                         <input id="quickGalleryLink" readonly aria-label="Enlace de la galería">
                         <button id="quickCopyLink" type="button">Copiar</button>
@@ -103,30 +104,27 @@
                         <a id="quickOpenGallery" class="button button-dark" target="_blank" rel="noopener">Ver galería</a>
                         <a id="quickSaveGallery" class="button button-outline" href="/login?mode=register">Guardar en mi espacio</a>
                     </div>
-                    <small>Al guardarla podrás personalizarla y crear más galerías.</small>
                 </div>
             </section>
-        </section>
 
-        <section class="essentials" aria-labelledby="essentialsTitle">
-            <div class="section-intro">
-                <p class="eyebrow">LO ESENCIAL</p>
-                <h2 id="essentialsTitle">Del estudio al cliente.</h2>
-            </div>
-            <div class="feature-grid">
-                <article><span>01</span><h3>Tu identidad</h3><p>Logo, colores y enlaces en cada entrega.</p></article>
-                <article><span>02</span><h3>Acceso privado</h3><p>Contraseña, caducidad y permisos de descarga.</p></article>
-                <article><span>03</span><h3>Selección sencilla</h3><p>Favoritas y descargas desde cualquier dispositivo.</p></article>
-            </div>
-        </section>
-
+            <figure class="gallery-preview">
+                <div class="gallery-preview-cover">
+                    <img id="quickExampleImage" src="/assets/straclase-costa.jpg" alt="" width="1536" height="1024" fetchpriority="high">
+                    <div class="gallery-preview-caption">
+                        <span id="quickExampleLabel">Galería de ejemplo</span>
+                        <strong id="quickExampleTitle">Luz de costa</strong>
+                    </div>
+                </div>
+                <figcaption>Vista previa de portada</figcaption>
+            </figure>
+        </div>
     </main>
 
     <footer>
         <span>© Straclase</span>
-        <nav><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="/login">Entrar</a></nav>
+        <nav aria-label="Información legal"><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a></nav>
     </footer>
     <script src="/analytics.js?v=compact2"></script>
-    <script src="/home.js?v=20261121-guest1"></script>
+    <script src="/home.js?v=editorial1"></script>
 </body>
 </html>
