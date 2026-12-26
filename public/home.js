@@ -11,9 +11,19 @@
     const preview = document.getElementById("quickPreview");
     const clearFiles = document.getElementById("quickClearFiles");
     const exampleImage = document.getElementById("quickExampleImage");
+    const exampleOverlay = document.getElementById("quickExampleOverlay");
+    const examplePause = document.getElementById("quickExamplePause");
     const exampleLabel = document.getElementById("quickExampleLabel");
     const exampleTitle = document.getElementById("quickExampleTitle");
     const exampleSource = exampleImage.getAttribute("src");
+    const examplePhotos = [
+        { source: exampleSource, title: "Luz de costa" },
+        { source: "/assets/straclase-estudio.jpg", title: "Luz de estudio" },
+        { source: "/assets/straclase-valle.jpg", title: "Alba en el valle" }
+    ];
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const slideDelay = 6000;
+    const fadeDuration = 800;
     const errorBox = document.getElementById("quickGalleryError");
     const submit = document.getElementById("quickGallerySubmit");
     const progress = document.getElementById("quickProgress");
@@ -34,6 +44,12 @@
     let selectedFiles = [];
     let previewUrls = [];
     let uploading = false;
+    let activeExample = 0;
+    let attemptedExample = 0;
+    let rotationTimeout;
+    let fadeTimeout;
+    let rotationVersion = 0;
+    let rotationPaused = false;
 
     function formatBytes(bytes) {
         if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -57,16 +73,58 @@
 
     function updateCoverTitle() {
         exampleTitle.textContent = nameInput.value.trim()
-            || (selectedFiles.length ? "Mi galería" : "Luz de costa");
+            || (selectedFiles.length ? "Mi galería" : examplePhotos[activeExample].title);
         exampleLabel.textContent = selectedFiles.length ? "Tu galería" : "Galería de ejemplo";
+    }
+
+    function syncExampleRotation() {
+        clearTimeout(rotationTimeout);
+        clearTimeout(fadeTimeout);
+        rotationVersion += 1;
+        exampleOverlay.classList.remove("is-visible");
+
+        const available = !selectedFiles.length && result.hidden && !reducedMotion.matches;
+        examplePause.hidden = !available;
+        examplePause.textContent = rotationPaused ? "Reanudar" : "Pausar";
+        if (available && !rotationPaused && !document.hidden) {
+            rotationTimeout = setTimeout(advanceExample, slideDelay);
+        }
+    }
+
+    async function advanceExample() {
+        const version = rotationVersion;
+        attemptedExample = (attemptedExample + 1) % examplePhotos.length;
+        const nextIndex = attemptedExample;
+        const nextPhoto = examplePhotos[nextIndex];
+        const image = new Image();
+        image.src = nextPhoto.source;
+        try {
+            await image.decode();
+        } catch {
+            if (version === rotationVersion) syncExampleRotation();
+            return;
+        }
+        if (version !== rotationVersion) return;
+
+        exampleOverlay.src = nextPhoto.source;
+        exampleOverlay.classList.add("is-visible");
+        fadeTimeout = setTimeout(() => {
+            activeExample = nextIndex;
+            exampleImage.src = nextPhoto.source;
+            updateCoverTitle();
+            syncExampleRotation();
+        }, fadeDuration);
     }
 
     function renderSelection() {
         clearPreviewUrls();
         preview.replaceChildren();
         clearFiles.hidden = selectedFiles.length === 0;
+        activeExample = 0;
+        attemptedExample = 0;
         exampleImage.src = exampleSource;
         updateCoverTitle();
+        syncExampleRotation();
         if (!selectedFiles.length) {
             summary.textContent = "o arrástralas aquí";
             return;
@@ -134,6 +192,7 @@
         }
         form.hidden = true;
         result.hidden = false;
+        syncExampleRotation();
     }
 
     function uploadGallery(formData) {
@@ -164,6 +223,13 @@
     exampleImage.addEventListener("error", () => {
         if (exampleImage.getAttribute("src") !== exampleSource) exampleImage.src = exampleSource;
     });
+    examplePause.addEventListener("click", () => {
+        rotationPaused = !rotationPaused;
+        attemptedExample = activeExample;
+        syncExampleRotation();
+    });
+    document.addEventListener("visibilitychange", syncExampleRotation);
+    reducedMotion.addEventListener("change", syncExampleRotation);
     nameInput.addEventListener("input", updateCoverTitle);
     fileInput.addEventListener("change", () => {
         selectFiles(fileInput.files);
@@ -269,4 +335,6 @@
         .then((response) => response.ok ? response.json() : null)
         .then((data) => { if (data?.enabled) limits = { ...defaultLimits, ...data }; })
         .catch(() => {});
+
+    syncExampleRotation();
 }());

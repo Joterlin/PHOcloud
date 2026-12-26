@@ -26,7 +26,7 @@
     <link rel="icon" href="/assets/straclase-favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/assets/straclase-icon-192.png">
     <link rel="manifest" href="/site.webmanifest">
-    <link rel="stylesheet" href="/home.css?v=save-link1">
+    <link rel="stylesheet" href="/home.css?v=example-rotation1">
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
@@ -111,12 +111,16 @@
             <figure class="gallery-preview">
                 <div class="gallery-preview-cover">
                     <img id="quickExampleImage" src="/assets/straclase-costa.jpg" alt="" width="1536" height="1024" fetchpriority="high">
+                    <img id="quickExampleOverlay" class="gallery-preview-overlay" alt="" aria-hidden="true">
                     <div class="gallery-preview-caption">
                         <span id="quickExampleLabel">Galería de ejemplo</span>
                         <strong id="quickExampleTitle">Luz de costa</strong>
                     </div>
                 </div>
-                <figcaption>Vista previa de portada</figcaption>
+                <figcaption>
+                    <span>Vista previa de portada</span>
+                    <button id="quickExamplePause" class="gallery-preview-pause" type="button" hidden>Pausar</button>
+                </figcaption>
             </figure>
         </div>
     </main>
@@ -126,6 +130,6 @@
         <nav aria-label="Información legal"><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a></nav>
     </footer>
     <script src="/analytics.js?v=compact2"></script>
-    <script src="/home.js?v=save-link1"></script>
+    <script src="/home.js?v=example-rotation1"></script>
 </body>
 </html>
